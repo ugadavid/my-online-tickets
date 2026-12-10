@@ -1,0 +1,28 @@
+.stats-layout{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);margin-top:1rem}
+.stats-layout .stack-chart{gap:.4rem;padding:.5rem 0}
+.stats-layout .stack-col{flex:1 0 2.85rem;min-width:2.85rem}
+.stats-layout .stack-col>b{display:block;color:#403547;font-variant-numeric:tabular-nums;margin-bottom:.3rem}
+.stats-layout .stack-col small{margin-top:.35rem;white-space:nowrap;overflow-wrap:normal}
+.stats-layout .stack-pair{height:8.5rem}
+.stats-layout .stack-hit{box-sizing:border-box;min-width:0;display:grid;place-items:center;overflow:hidden;color:#101619;font-size:.78rem;font-weight:650}
+.stats-layout .balance-bar{display:flex;height:1.6rem;background:#e8e4e9;margin-top:1.8rem}
+.status-display{container-type:inline-size}
+.stats-layout .balance-bar i{flex:none;background:var(--state);font-style:normal}
+.stats-layout .balance-bar i span{display:none}
+@container(min-width:23rem){
+ .labelled-band .balance-bar{height:3rem}
+ .labelled-band .balance-bar i{display:grid;place-items:center;background:color-mix(in srgb,var(--state) 32%,white);border-top:5px solid var(--state)}
+ .labelled-band .balance-bar i span{display:inline;color:#342a3d;font-weight:650}
+ .labelled-band .status-keys{display:none}
+}
+@media(min-width:781px){.stats-layout>.panel:nth-child(5){grid-column:2;grid-row:3}.stats-layout>.panel:nth-child(6){grid-column:1;grid-row:3}}
+.status-keys{display:flex;flex-wrap:wrap;gap:.65rem 1.1rem;margin-top:1rem}
+.status-keys>div{display:flex;align-items:baseline;gap:.3rem}
+.status-keys i{align-self:center;display:inline-block;width:.65rem;height:.65rem;border-radius:2px}
+.status-keys strong,.work-counts strong{font-size:1.4rem;font-variant-numeric:tabular-nums}
+.work-counts{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
+.work-counts p{margin:.25rem 0}
+.work-kinds,.work-groups{display:flex;flex-wrap:wrap;gap:.4rem 1.3rem;padding:0;list-style:none}
+.stats-layout h3{margin:.8rem 0 .4rem}
+@media(max-width:780px){.stats-layout{grid-template-columns:minmax(0,1fr)}}
+@media print{.stats-layout .stack-chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.85rem,1fr))}.stats-layout .stack-col{break-inside:avoid}.stats-layout .stack-pair{height:5rem}.status-keys,.stats-layout .balance-bar{print-color-adjust:exact}}

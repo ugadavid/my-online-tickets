@@ -1,0 +1,21 @@
+.mt-public{margin:0;background:#f8f6fa;color:#30243c;font:16px/1.5 system-ui,sans-serif}
+.mt-public main{max-width:48rem;margin:3rem auto;padding:0 1rem}
+.mt-ticket{color:#30243c}
+.mt-ticket h1,.mt-ticket h2{font-family:Georgia,serif;font-weight:500;line-height:1.15}
+.mt-ticket h1{font-size:clamp(2rem,4vw,3rem);margin:.35rem 0}.mt-ticket h2{font-size:1.45rem;margin:0 0 .85rem}
+.mt-ticket .mt-head{padding:1.7rem 2rem;border-radius:1rem;background:#3e2949;color:white;margin:.8rem 0 1rem}
+.mt-head img{max-height:3rem;max-width:5rem;object-fit:contain;float:right;border-radius:.4rem}
+.mt-ticket .mt-box{margin:.8rem 0;padding:1.3rem 1.5rem;border:1px solid #e4dfe8;background:white;border-radius:.9rem}
+.mt-ticket form,.mt-ticket .mt-fields{display:grid;gap:.8rem}
+.mt-ticket label{display:grid;gap:.25rem;font-weight:600}
+.mt-ticket :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box;font:inherit;color:inherit;padding:.55rem;border:1px solid #c9c0cc;background:white;border-radius:.45rem}
+.mt-ticket textarea{min-height:5rem}.mt-ticket button,.mt-ticket .mt-action{border:1px solid #cfc4d3;background:white;color:#51345d;border-radius:.5rem;padding:.5rem .85rem;font:inherit;cursor:pointer}
+.mt-ticket .mt-primary{background:#583961;color:white;border-color:#583961}
+.mt-ticket .mt-actions,.mt-ticket .mt-filters{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+.mt-ticket .mt-filters label{min-width:10rem}.mt-ticket .mt-meta,.mt-ticket time{color:#655b67;font-size:.88rem}
+.mt-ticket ol{padding:0;list-style:none}.mt-ticket .mt-entry{border-left:3px solid #d5c6db;padding:.35rem .85rem;margin:.75rem 0}
+.mt-ticket .mt-entry.atelier{border-color:#714c81;background:#f6f2f7}.mt-ticket .mt-entry p{margin:.35rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mt-ticket .mt-table{overflow:auto}.mt-ticket table{width:100%;border-collapse:collapse}.mt-ticket :is(th,td){padding:.55rem;text-align:left;border-bottom:1px solid #eee8ef}
+.mt-ticket a{color:#5b366b}.mt-ticket [role=alert]{color:#8a283c}.mt-ticket [role=alert]:empty{display:none}
+.mt-ticket .mt-secret{overflow-wrap:anywhere}.mt-ticket summary{cursor:pointer}.mt-ticket details form{margin-top:.65rem}
+#client-ticket [role=alert]:empty{display:none}
