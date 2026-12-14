@@ -17,8 +17,11 @@ const ticketUI=(()=>{
         try {
             response=await mtWeb.request(url,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,cache:'no-store'});
             data=await response.json();
-        } catch {throw new Error('Service indisponible. Réessayez.')}
-        if(!response.ok){const e=new Error(data.erreur||'Lecture indisponible.');e.status=response.status;throw e}
+        } catch {
+            const error=new Error('Connexion interrompue.');
+            error.status=response?.status||0;throw error;
+        }
+        if(!response.ok){const e=new Error(data.erreur||'Lecture indisponible.');e.status=response.status;e.reste=Number(data.reste||response.headers.get('Retry-After'))||0;throw e}
         return data;
     }
     function failure(root,e){root.innerHTML=box('<p role="alert">'+h(e.message)+'</p>'+action('Réessayer'));root.querySelector('button').onclick=()=>location.reload()}
@@ -53,13 +56,13 @@ const ticketUI=(()=>{
         const t=await request(path,auth);if(!root.isConnected || !accept(t))return;
         const summary=t.application+' · '+t.plateforme+' · '+t.version;
         if(priv) {
-            if(typeof mtWeb!=='undefined' && !root.hasChildNodes())await mtWeb.activityNotice(root,t);
+            if(typeof mtWeb!=='undefined')await mtWeb.activityNotice(root,t);
             if(!root.isConnected)return;
             root.classList.remove('mt-ticket');
             root.innerHTML=privateCard(t,draft,notice,date,labels);
             if(typeof mtWeb!=='undefined')mtWeb.inform(root.querySelector('#note-form'),'note');
             root.querySelector('.jump-exchange').onclick=()=>root.querySelector('.atelier-thread li:last-child').scrollIntoView();
-            await bindPrivateMail(secret);
+            bindPrivateMail(secret,t,t.suivi);
             ticketChat(t.application_id,{id:t.id,type:t.type_ticket==='nouveaute'?1:0});
         } else {
             root.innerHTML='<a href="'+h(listHash(params))+'">‹ Revenir aux tickets</a>'+head(t.objet,'Ticket nº '+t.id+' · '+summary)
@@ -100,17 +103,22 @@ const ticketUI=(()=>{
         const main=document.querySelector('#mt-public');if(!main)return;
         if(typeof mtWeb!=='undefined')mtWeb.selectNotice();
         const root=document.createElement('div');main.replaceChildren(root);
-        const confirmation=/^#confirmation\/([a-f0-9]{64})$/.exec(location.hash);
-        if(confirmation && typeof mtWeb!=='undefined'){
-            mtWeb.confirmAddress(root,()=>request('/api/public/confirmation',{secret:confirmation[1],body:{}}));
+        const action=/^#([a-z]+)\/([a-f0-9]{64})$/.exec(location.hash);
+        if(action&&usagesGestion.includes(action[1])){
+            mtWeb.manage(root,action[1],action[2],request).catch(e=>{if(root.isConnected)failure(root,e)});
             return;
         }
-        if(confirmation){request('/api/public/confirmation',{secret:confirmation[1],body:{}}).then(()=>{root.textContent='Adresse confirmée. Le suivi est activé pour ce ticket.'}).catch(e=>{root.textContent=e.message});return}
         const match=/^#suivi\/([a-f0-9]{64})$/.exec(location.hash);
         root.classList.toggle('mt-ticket',!!match);
-        if(location.hash && !match){root.textContent='Lien de ticket introuvable.';return}
-        (match?thread(root,{secret:match[1]}):publicApp(root,new URLSearchParams(location.search).get('app')||'')).catch(e=>failure(root,e));
+        if(location.hash && !match){carteGestion(root,{usage:location.hash.slice(1).split('/')[0],mode:'expired'});return}
+        const app=new URLSearchParams(location.search).get('app');
+        if(!match&&!/^[1-9]\d*$/.test(app||'')){
+            finGestion(root,!location.search);return;
+        }
+        (match?thread(root,{secret:match[1]}):publicApp(root,app))
+            .catch(e=>typeof mtWeb!=='undefined'?mtWeb.unavailable(root,match?'suivi':'application',e,publicPage):failure(root,e));
     }
     window.addEventListener('DOMContentLoaded',publicPage);window.addEventListener('hashchange',publicPage);
+    window.addEventListener('pageshow',e=>{if(e.persisted)publicPage()});
     return {workshop,request};
 })();

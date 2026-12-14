@@ -22,6 +22,8 @@ const mtWeb=(()=>{
         return response;
     }
     async function session(){
+        if(location.search||location.hash.startsWith('#contacts/')&&!/^#contacts\/[a-f0-9]{32}$/.test(location.hash))
+            history.replaceState(null,'',location.pathname+(location.hash.startsWith('#contacts')?'#contacts':location.hash));
         if(sessionStorage.getItem(key))return;
         document.body.classList.add('public-page');
         const view=document.getElementById('view');
@@ -40,86 +42,60 @@ const mtWeb=(()=>{
     async function logout(){
         try{await request('/api/deconnexion',{method:'POST'});}finally{sessionStorage.removeItem(key);location.replace(new URL('./',location.href));}
     }
-    // Une page par activité, sans répertoire de marques dans le front.
-    // Les liens sont toujours relatifs au dossier du site Pages.
-    let noticePath='';
-    const verified=new Set();
-    function selectNotice(path='',name='') {
-        noticePath=path;
-        document.title=name?'Assistance · '+name:'Assistance';
+    let current=null;
+    function selectNotice(profile=null) {
+        current=profile;
+        document.title=profile?.activite?'Assistance · '+profile.activite:'Assistance';
         const nav=document.querySelector('.mt-legal');
         if(!nav)return;
-        for(const a of nav.querySelectorAll('a')){
-            if(!a.dataset.original)a.dataset.original=a.getAttribute('href');
-            const original=a.dataset.original;
-            const section=original.includes('#droits')?'droits':
-                original.startsWith('mentions-legales')?'mentions-legales':'confidentialite';
-            a.setAttribute('href',path?path+'#'+section:original);
+        for(const link of nav.querySelectorAll('a')){
+            if(!link.dataset.original)link.dataset.original=link.getAttribute('href');
+            const original=link.dataset.original;
+            const key=original.includes('#droits')?'droits':original.startsWith('mentions-legales')?'mentions':'confidentialite';
+            link.href=profile?.[key]||original;
         }
     }
-    async function activityNotice(root,record) {
-        let activity=record.activite;
-        if(!activity && /^[1-9][0-9]*$/.test(String(record.application_id))){
-            // Le fil MT-017 ne renvoie que l’identifiant d’application.
-            // La lecture publique ne reçoit jamais le jeton du ticket.
-            try {
-                const r=await request('/api/public/applications/'+record.application_id,{signal:AbortSignal.timeout(4000)});
-                if(r.ok){
-                    const app=await r.json();
-                    if(String(app.id)===String(record.application_id))activity=app.activite;
-                }
-            }catch{ /* Le fil reste accessible en cas de panne du catalogue. */ }
-        }
-        if(!root.isConnected)return;
-        const name=typeof activity==='string'?activity.trim():'';
-        const slug=name.toLowerCase();
-        if(!/^[a-z][a-z0-9-]{0,62}$/.test(slug))return;
-        const path=slug+'/index.html';
-        if(!verified.has(path)){
-            try{
-                const r=await fetch(new URL(path,support),{method:'HEAD',credentials:'omit',
-                    redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(3500)});
-                if(!r.ok||!r.headers.get('Content-Type')?.toLowerCase().includes('text/html'))return;
-                verified.add(path);
-            }catch{return}
-        }
-        if(root.isConnected)selectNotice(path,name);
+    function activityNotice(root,record){
+        if(root.isConnected)selectNotice(record);
     }
-    function inform(container,context) {
-        const messages = {
-            ticket: 'David Subileau (EI) utilise ta demande pour assurer le support et améliorer ses applications. E-mail facultatif. Évite les données sensibles. Conservation jusqu’à 12 mois après le dernier échange utile.',
-            note: 'Ta précision rejoint le fil privé. Évite les données sensibles. Le dossier est conservé jusqu’à 12 mois après le dernier échange utile.',
-            mail: 'Seul ce ticket est concerné. En confirmant, tu acceptes ses notifications. Tu peux les arrêter dans le fil à tout moment. Sans confirmation, ta demande est supprimée sous 48 h. Suivi limité à 12 mois après le dernier échange utile.',
-            manage: 'Garde ton lien privé. Il permet aussi de gérer le suivi. L’arrêt des notifications conserve le lien et peut laisser ton adresse visible dans le fil.'
-        };
+    function inform(container,context){
         const notice=document.createElement('p');
         notice.className='mt-notice';
         const link=document.createElement('a');
-        link.target='_blank';
-        link.rel='noopener noreferrer';
-        link.href=(noticePath||'confidentialite.html')+(context==='manage'?'#droits':context==='mail'?'#suivi':'#ticket');
-        link.textContent=context==='manage'?'Faire effacer mon adresse':'Confidentialité et droits';
-        notice.append(messages[context]+' ',link);
-        const send=container.querySelector('button.primary');
-        if (context==='ticket' && send) send.before(notice);
-        else container.prepend(notice);
+        link.target='_blank';link.rel='noopener noreferrer';
+        link.href=(current?.confidentialite||'confidentialite.html').split('#')[0]+'#ticket';
+        link.textContent='Confidentialité et droits';
+        notice.append('L’éditeur utilise ton message pour le support et l’amélioration de l’application. Évite les données sensibles. Adresse facultative. Conservation jusqu’à 12 mois après le dernier échange utile. ',link);
+        container.prepend(notice);
     }
-    function confirmAddress(root,submit) {
-        root.innerHTML='<article class="client-card"><header><h1>Confirmer le suivi</h1></header><section class="client-fields"><h2>Confirmer mon adresse</h2><p>Je souhaite recevoir par e-mail les réponses à ce ticket. Je peux arrêter les notifications depuis mon lien privé à tout moment.</p><button class="primary" type="button">Activer le suivi de ce ticket</button><p role="status"></p></section></article>';
-        const button=root.querySelector('button'), status=root.querySelector('[role=status]');
-        button.onclick=async()=>{
-            if(button.disabled || !root.isConnected)return;
-            button.disabled=true;
-            try {
-                await submit();
-                if(!root.isConnected)return;
-                root.querySelector('section').innerHTML='<h2>Adresse confirmée</h2><p>Le suivi est activé pour ce ticket. Tu peux fermer cet onglet et retrouver le fil avec le lien privé que tu as reçu au dépôt.</p>';
-                history.replaceState(null,'',location.pathname+location.search);
-            } catch(error) {
-                status.textContent=error.message+' Si nécessaire, demande un nouveau lien depuis ton ticket.';
-                button.disabled=false;
-            }
-        };
+    function unavailable(root,usage,error,again){
+        if(!root.isConnected)return;
+        selectNotice();
+        const final=[400,401,403,404,410,422].includes(error.status);
+        carteGestion(root,{usage,mode:final?(usage==='application'?'sansLien':'expired'):'offline',reload:again});
     }
-    return {request,session,logout,logo,support,selectNotice,activityNotice,inform,confirmAddress};
+    async function manage(root,usage,secret,api){
+        const path='/api/public/'+usage;
+        const reload=()=>manage(root,usage,secret,api);
+        const failure=error=>unavailable(root,usage,error,reload);
+        selectNotice();
+        carteGestion(root,{usage,mode:'loading'});
+        try{
+            const profile=await api(path,{secret});
+            if(!root.isConnected)return;
+            selectNotice(profile);
+            const view={usage,profile,logo:logo(profile.logo_activite)};
+            carteGestion(root,{...view,validate:async()=>{
+                try{
+                    const result=await api(path,{secret,body:{}});
+                    if(!root.isConnected)return;
+                    // Cette entrée d’historique ne conserve que le geste terminé.
+                    history.replaceState({mtSucces:usage},'',location.pathname);
+                    const link=result.nouveau?support.href+'#suivi/'+result.nouveau:null;
+                    carteGestion(root,{...view,mode:'done',link});
+                }catch(e){failure(e)}
+            }});
+        }catch(e){failure(e)}
+    }
+    return {request,session,logout,logo,support,selectNotice,activityNotice,inform,manage,unavailable};
 })();

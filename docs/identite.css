@@ -1,0 +1,5 @@
+.support-identity{min-width:0;display:grid;gap:12px;border:1px solid #ded7e2;border-radius:14px;padding:15px;margin-block:12px}
+.support-identity legend{font-weight:700}.support-identity label{display:grid;gap:5px}.support-identity :is(input,textarea){width:100%;min-width:0;box-sizing:border-box}
+.support-identity button{white-space:normal}.support-identity summary{cursor:pointer;font-weight:600}.support-preview{overflow-wrap:anywhere}
+dialog:has(.support-identity){width:min(640px,95vw);max-width:95vw;max-height:90dvh;overflow:auto}dialog:has(.support-identity) .work-head{position:sticky;top:0;background:#fff;box-shadow:0 -24px 0 12px white;z-index:2}
+.support-identity label{min-width:0}.support-identity :is(small,button){overflow-wrap:anywhere;white-space:normal}.support-identity textarea{min-height:4rem}

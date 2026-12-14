@@ -1,6 +1,6 @@
 /* Chaque vue charge son jeu de données. Le lot de liste survit à la lecture d’un fil. */
 const atelierPath='/api/atelier/tickets/atelier';
-const readView=(path,params={})=>ticketUI.request(atelierPath+'/'+path+'?'+new URLSearchParams(params),{atelier:true});
+const readView=(path,params={})=>['liste','contacts','recherche','statistiques'].includes(path)?postView(path,params):ticketUI.request(atelierPath+'/'+path+'?'+new URLSearchParams(params),{atelier:true});
 const postView=(path,body)=>ticketUI.request(atelierPath+'/'+path,{atelier:true,body});
 const utcDate=value=>value.replace(' ','T')+'Z';
 const actionCode={clore:'close',ecarter:'ignore',rouvrir:'restore',reponse:'reply',repondre_clore:'answerClose'};
@@ -41,7 +41,7 @@ function installThreads(v){
  const out=v.tickets.map(raw=>{
   const t=decorate(raw),d=details.get(t.id);workLog.delete(t.id);
   t.rang=d.rang;t.responses=d.choix?JSON.parse(d.choix):[];
-  if(d.adresse)t.pref={email:d.adresse,verified:!!d.confirme_le,status:d.actif?'active':d.confirme_le?'off':'pending'};
+  if(d.actif!==null)t.pref={ref:d.ref,verified:!!d.actif,status:d.actif?'active':'pending'};
   for(const m of v.events.filter(m=>m.ticket_id===t.id)){
    const at=utcDate(m.enregistre_le);
    if(m.numero===1)t.body=m.texte;
@@ -67,7 +67,7 @@ function setRecord(v){
  recordView=v;const r=v.card,k=r.nature,id=r.id;collections[k][id]=r;(k==='idee'?state.ideas:state.inc)[id]=r.lane;
  (k==='idee'?state.ideaReleases:state.incidentVersions)[id]=v.versions;state.helpArticles[id]=v.article;
  for(const f of v.flows)state.flows[f.app]=JSON.parse(f.contenu);
- const rows=v.linked.map(t=>({...t,nature:k,fiche:id,author:'Demandeur anonyme',pref:t.email?{email:t.email,verified:true}:null,entries:[{change:returnCode[t.retour],text:t.note||''}]}));
+ const rows=v.linked.map(t=>({...t,nature:k,fiche:id,author:'Demandeur anonyme',pref:t.ref?{ref:t.ref,verified:true}:null,entries:[{change:returnCode[t.retour],text:t.note||''}]}));
  tickets.splice(0,tickets.length,...rows);workLog.clear();
  const byId=new Map();
  for(const n of v.notices){
@@ -94,7 +94,7 @@ function viewRequest(){
  if(key==='ticket')return ['fils',{ids:id}];
  if(key==='incidents'||key==='idees')return ['tableau',{kind:key==='incidents'?'incident':'idee'}];
  if(key==='incident'||key==='idee')return ['fiche',{id,kind:key}];
- if(key==='contacts')return ['contacts',arg?{email:decodeURIComponent(arg)}:{q:contactQuery,app:contactApp,activity:contactActivity}];
+ if(key==='contacts')return ['contacts',{ref:arg||'',q:arg?'':contactQuery,app:contactApp,activity:contactActivity}];
  if(key==='statistiques'){const f=scopeStats();if(f.start&&f.end&&f.start<=f.end)return ['statistiques',f];}
  if(key==='archives')return ['publications',{}];
  return ['',{}];

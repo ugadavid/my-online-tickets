@@ -68,6 +68,8 @@ async function loadActivities(target, id) {
             + panel('<h2>Logo de ' + esc(activity.nom) + '</h2><div class="logo-tools">' + logoSlot(activity) + '<button class="edit-logo">Modifier le logo</button></div>')
             + back;
         setupTables(target);
+        if(!activity.envoi_autorise)target.querySelector('.edit-record').closest('div').insertAdjacentHTML('afterend',
+            activity.editeur?'<p role="status">Envois suspendus. Vérifie l’identité du support et son autorisation côté hébergement.</p>':'<p role="status">Envois suspendus. Renseigne la dénomination de l’éditeur avec la mention EI dans la configuration privée.</p>');
         showLogo(target.querySelector('.logo-initial'), activity.logo_ref, activity.nom);
         target.querySelector('.create-app').onclick = () => editRecord('application', {}, activity.id);
         target.querySelector('.edit-record').onclick = target.querySelector('.edit-logo').onclick = () => editRecord('activite', activity);
@@ -98,6 +100,7 @@ function connectedApplication(app, config, origin) {
         const query=new URLSearchParams({app:app.id,type:'0',os:pub?.plateforme||'',version:pub?.version||''});
         const link=mtWeb.support.href+'?'+query;
         page=ticketPagePanel(app.nom,config.page.welcome,'#regler-page/'+app.id+origin,'#regler-parcours/'+app.id+origin,link);
+        if(config.contact)page+=panel('<h2>Identité du support</h2><p>'+esc(config.activite)+' · '+esc(config.contact)+'</p><a href="#activite/'+app.activite_id+'">Modifier l’activité</a>');
         overview=appTicketOverview(app.id);
     }
     const platforms=[...new Set(config?.publications.map(p=>p.plateforme)||[])];

@@ -1,0 +1,50 @@
+/* Carte du support, sur la grille et dans la palette des fiches MT-005. */
+.mail-controls > [hidden],.mail-result > [hidden]{display:none}
+.mail-controls{grid-template-columns:minmax(0,1fr);gap:12px}
+.mail-controls p,.action-card .client-fields p{margin:0;line-height:1.55}
+.mail-controls label,.mail-controls input,.mail-controls button{max-width:100%;min-width:0;box-sizing:border-box}
+.mail-result,.mail-progress{
+ width:100%;box-sizing:border-box;min-width:0;border:1px solid #b8dbd2;
+ background:#eef8f4;border-radius:14px;padding:18px;color:#23483f;
+ display:grid;gap:12px;justify-items:start;line-height:1.5;overflow-wrap:anywhere
+}
+.mail-result,.mail-progress{scroll-margin-block:22px}
+.mail-result h3{display:flex;align-items:center;gap:10px;font:normal 23px/1.2 Georgia,serif;margin:0 0 8px;color:#19483d}
+.mail-result h3:before,.action-tag.done:before{content:"✓";display:inline-grid;flex:0 0 auto;place-items:center;width:25px;height:25px;background:#226c5b;color:white;border-radius:50%;font:600 16px Arial,sans-serif}
+.mail-controls .mail-delay{margin-top:10px;font-weight:600}
+.mail-controls .mail-retry:disabled{opacity:1;color:#4a665e;background:#e1f1ea;border-color:transparent;cursor:default}
+.mail-controls .mail-retry,.mail-controls .mail-progress button{white-space:normal;text-align:left;line-height:1.4}
+.mail-progress{color:#52345e;border-color:#e4d7ed;background:#f6f1fa;font-weight:600}
+.mail-issue{background:#fff5e8;color:#783e12;border-color:#f1d7b4}
+.action-card{--accent:#5a3863;--accent-ink:white;overflow-wrap:anywhere}
+.action-card header>div{min-width:0}
+.action-card header p{margin:.35rem 0 0;color:#f3e7f7;font-size:1rem}
+.action-card .action-mark{flex:none;display:grid;place-items:center;border:1px solid #ffffff55;background:#ffffff1a;border-radius:14px;width:50px;height:50px;font-size:28px;color:#f4d8ff}
+.action-card .client-fields{padding:32px;gap:16px;justify-items:start}
+.action-card .client-fields h2{margin:0;color:#30243c;font:normal 31px/1.16 Georgia,serif}
+.action-card .action-tag{font-size:.875rem;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:30px;background:#f2ecf6;color:#5a3863;font-weight:600}
+.action-tag.done{background:#e5f4ed;color:#246050}
+.action-tag.done:before{width:18px;height:18px;font-size:12px}
+.action-tag.offline,.action-tag.expired{background:#fff0df;color:#87410c}
+.action-card .client-fields button{margin-top:5px;line-height:1.4;white-space:normal;height:auto;padding:12px 19px}
+.action-card .action-close{font-size:.91rem;color:#6b6171;padding-top:16px;border-top:1px solid #e8dfeb;width:100%}
+.action-card h2:focus,.mail-result div:focus,.mail-progress:focus{outline:none}
+.mail-result div:focus-visible,.mail-progress:focus-visible{outline:2px solid #775485;outline-offset:4px;border-radius:4px}
+@media(max-width:840px){
+ /* Pendant la gestion du suivi, repousser le bouton flottant après la fiche. */
+ body:has(.mail-pref details[open]) .ticket-chat:has(.chat-launch:not([hidden])){
+  position:static;width:max-content;margin:12px 0 12px auto
+ }
+}
+@media(max-width:520px){
+ .action-card header,.action-card .client-fields{padding:22px}
+ .action-card header h1{font-size:32px}
+ .action-card .client-fields h2{font-size:27px}
+ .action-card .client-fields button,.mail-result button{width:100%;justify-content:center;text-align:center}
+ .mail-result,.mail-progress{padding:14px}
+ .mail-result h3{font-size:21px}
+}
+/* Même bandeau que la page publique étroite dans informations.css. */
+@media(max-width:30rem){
+ .action-card header{padding:1.2rem}
+}

@@ -34,6 +34,8 @@ function editRecord(kind, record = {}, parentId = null) {
         + '<p role="alert"></p></form>';
     document.body.append(dialog);
     const form = dialog.querySelector('form');
+    const identity=activity?supportEditor(form,record.identite,
+        data.filter(a=>a?.brand===record.nom).map(a=>a.name),record.envoi_autorise,record.editeur):null;
     const controls = form.elements;
     const preview = form.querySelector('.preview');
     const input = controls.logo;
@@ -96,6 +98,8 @@ function editRecord(kind, record = {}, parentId = null) {
             if (new TextEncoder().encode(value).length > 65535) { message.textContent = 'Texte trop long.'; return; }
             if (!edit || value !== String(record[control.name] ?? '')) data.set(control.name, value);
         }
+        const profile=identity?.();
+        if(identity&&(profile||record.identite))data.set('identite',JSON.stringify(profile));
         if (input.files.length) data.set('logo', input.files[0]);
         if (removing) data.set('retirer_logo', '1');
         const url = activity ? '/api/activites' + (edit ? '/' + record.id : '') :

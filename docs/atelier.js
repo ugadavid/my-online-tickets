@@ -122,7 +122,7 @@ async function openAttachment(ids,onAttached){
  openPopup(dialog)
 }
 
-let period=0,activity=sessionStorage.getItem('mt-parc-activite-nom')||'',query=sessionStorage.getItem('mt-parc-recherche')||'',ticketActivity='',ticketApp='',ticketKind='',page=0,scope='',back='#tickets';
+let period=0,activity=sessionStorage.getItem('mt-parc-activite-nom')||'',query='',ticketActivity='',ticketApp='',ticketKind='',page=0,scope='',back='#tickets';
 const selected=(a,b)=>a===b?' selected':'';
 const opt=(v,l,x)=>'<option value="'+esc(v)+'"'+selected(v,x)+'>'+esc(l)+'</option>';
 const hero=(title,desc)=>'<section class="hero"><h1>'+esc(title)+'</h1><p>'+esc(desc)+'</p><div class="art" aria-hidden="true"><div class="stub"></div></div></section>';
@@ -237,7 +237,7 @@ document.addEventListener('click',async e=>{
  const action=e.target.closest('[data-export]')?.dataset.export;if(!action)return;
  if(action==='tickets'||action==='detail'){
   const list=action==='tickets',params=list?filterParams():scopeStats();
-  const response=await mtWeb.request(atelierPath+'/'+(list?'export':'export-stats')+'?'+new URLSearchParams(params),{headers:{'X-Atelier':'1'},cache:'no-store'});
+  const response=await mtWeb.request(atelierPath+'/'+(list?'export':'export-stats'),{method:'POST',headers:{'X-Atelier':'1','Content-Type':'application/json'},body:JSON.stringify(params),cache:'no-store'});
   if(!response.ok){alert('Export indisponible.');return}
   downloadReport(await response.blob(),list?'my-tickets-selection.csv':statsExport.name+'-detail.csv');return;
  }
@@ -407,7 +407,10 @@ function workStatus(t,until=null){
  return ({clos:'closed',ecarte:'ignored',nouvelle_precision:'new'})[current]||'todo'
 }
 function workLabel(t){const s=workStatus(t);return s==='new'?'À traiter · Nouvelle précision':workNames[s]}
-function audienceText(n){return n+' personne'+(n>1?'s':'')+' avec suivi par e-mail'}
+function audienceText(n,remises){
+ const boxes=n+' boîte'+(n>1?'s':'')+' avec suivi par e-mail';
+ return remises>n?boxes+' · '+remises+' courriels prévus, séparés par activité':boxes
+}
 async function handleWork(action,ids,notice=null){
  const selection=notice?{filter:{scope:(notice.kind||'incident')+'/'+notice.index},notice:{kind:notice.kind||'incident',index:notice.index,key:notice.key||null,revision:recordView.card.revision}}:selectionSpec(ids);
  let preview=await postView('selection',{selection});if(!preview.total)return;
@@ -417,14 +420,14 @@ async function handleWork(action,ids,notice=null){
  const fromList=reply&&!notice&&key==='tickets';
  let selectionSummary='';
  if(fromList){
-  selectionSummary='<p>Ta réponse apparaîtra sur <strong>'+preview.total+' tickets</strong> · '+audienceText(preview.emails)+'</p><details class="reply-selection"><summary>Voir les tickets concernés</summary><ul></ul></details>';
+  selectionSummary='<p>Ta réponse apparaîtra sur <strong>'+preview.total+' tickets</strong> · '+audienceText(preview.emails,preview.remises)+'</p><details class="reply-selection"><summary>Voir les tickets concernés</summary><ul></ul></details>';
  }
  dialog.className='work-dialog';
  dialog.setAttribute('aria-labelledby','work-heading');
  const title=notice?'Prévenir les demandeurs':actions[action];
  const submit=notice?'Publier sur les tickets':actions[action];
  const count=preview.total+' ticket'+(preview.total>1?'s':'');
- const audience=fromList?selectionSummary:'<p>'+count+(reply?' · '+audienceText(preview.emails):'')+'</p>';
+ const audience=fromList?selectionSummary:'<p>'+count+(reply?' · '+audienceText(preview.emails,preview.remises):'')+'</p>';
  dialog.innerHTML='<form class="client-fields"><header class="work-head"><button type="button" aria-label="Annuler" title="Annuler">×</button><h2 id="work-heading">'+esc(title)+'</h2><button class="primary" type="submit" aria-label="'+esc(submit)+'" title="'+esc(submit)+'">✓</button></header>'+audience+(reply?field('Message sur le lien privé','<textarea autofocus required name="message" rows="8"></textarea>'):action==='ignore'?field('Motif interne (facultatif)','<textarea autofocus name="message"></textarea>'):'')+'<p role="status"></p></form>';
  const f=dialog.querySelector('form');dialog.onclose=()=>dialog.remove();f.querySelector('[type=button]').onclick=()=>dismissPopup(dialog);
  const requestId=crypto.randomUUID(),recipients=f.querySelector('.reply-selection');
@@ -445,7 +448,7 @@ async function handleWork(action,ids,notice=null){
   try{
    await postView('envois',{id:requestId,selection,token:preview.token,action,text});
    forgetView();dialog.close();await render();
-  }catch(error){preview=await postView('selection',{selection});f.querySelector('[role=status]').textContent=error.message+' · '+preview.total+' tickets · '+audienceText(preview.emails);return}finally{f.inert=false}
+  }catch(error){preview=await postView('selection',{selection});f.querySelector('[role=status]').textContent=error.message+' · '+preview.total+' tickets · '+audienceText(preview.emails,preview.remises);return}finally{f.inert=false}
   if(fromList){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');
    feedback.className='reply-feedback';
@@ -555,19 +558,19 @@ function incidentReturns(records){
 }
 
 function mailPref(t){return t?.pref}
-function contactLink(email){
- return '<a href="#contacts/'+esc(encodeURIComponent(email.trim().toLowerCase()))+'">'+esc(email)+'</a>'
+function contactLink(ref,label='Ouvrir la fiche contact'){
+ return '<a href="#contacts/'+esc(ref)+'">'+esc(label)+'</a>'
 }
 let contactQuery='',contactActivity='',contactApp='';
 function contactView(){
  if(arg){
-  const entries=contactsView.tickets||[],email=decodeURIComponent(arg);
+  const entries=contactsView.tickets||[];
   const back='<p><a href="#contacts">Tous les contacts</a></p>';
   if(!entries.length)return panel('Contact introuvable.'+back);
   const rows=entries.map(t=>'<tr><td><a href="#ticket/'+t.id+'">#'+t.id+' · '+esc(t.subject)+'</a></td><td>'+appLink(data[t.app])+'</td><td>'+(t.actif?'Activé':'Désactivé')+'</td></tr>').join('');
-  return hero(email,'Contact · Adresse confirmée')+panel(back+'<h2>'+entries.length+' ticket'+(entries.length>1?'s':'')+'</h2>'+table(['Ticket','Application','Suivi par e-mail'],rows));
+  return hero(entries[0].libelle,'Contact · Adresse confirmée')+panel(back+'<h2>'+entries.length+' ticket'+(entries.length>1?'s':'')+'</h2>'+table(['Ticket','Application','Suivi par e-mail'],rows));
  }
- const found=contactsView.contacts||[],rows=found.map(r=>'<tr><td>'+contactLink(r.email)+'</td><td>'+r.n+'</td></tr>').join('');
+ const found=contactsView.contacts||[],rows=found.map(r=>'<tr><td>'+contactLink(r.ref,r.libelle)+'</td><td>'+r.n+'</td></tr>').join('');
  const filters='<div class="ticket-tools"><input id="contactQuery" type="search" aria-label="Rechercher une adresse e-mail" placeholder="Rechercher une adresse e-mail…" value="'+esc(contactQuery)+'">'+appSelectors('contact',contactActivity,contactApp)+'</div>';
  return hero('Contacts','Les adresses confirmées et leurs tickets.')+panel(filters+'<h2>'+found.length+' contact'+(found.length>1?'s':'')+'</h2>'+(rows?table(['Adresse','Tickets'],rows):contactQuery?'<p>Aucun contact pour cette recherche.</p>':'<p>Aucune adresse confirmée pour le moment.</p>'))
 
@@ -576,7 +579,7 @@ function contactView(){
 function ticketContact(t){
  const pref=mailPref(t);
  const status={active:'Suivi activé pour ce ticket',pending:'Adresse en attente de confirmation',off:'Suivi désactivé pour ce ticket'};
- return '<section class="case-card case-message"><h2>Contact</h2><strong>'+esc(t.author)+'</strong>'+(pref?'<p style="overflow-wrap:anywhere">'+(pref.verified?contactLink(pref.email):esc(pref.email))+'</p><p>'+esc(status[pref.status]||'')+'</p>':'<p>Aucune adresse communiquée pour ce ticket.</p>')+'</section>'
+ return '<section class="case-card case-message"><h2>Contact</h2><strong>'+esc(t.author)+'</strong>'+(pref?'<p style="overflow-wrap:anywhere">'+(pref.verified?contactLink(pref.ref):'')+'</p><p>'+esc(status[pref.status]||'')+'</p>':'<p>Aucun suivi actif pour ce ticket.</p>')+btn('Remplacer le lien privé','rotation-privee')+'</section>'
 }
 function ticketConversation(t,client=false){
  const questions=t.responses?.length?'<details class="ticket-answers"><summary>Réponses au parcours ('+t.responses.length+')</summary><dl>'+t.responses.map(x=>'<dt>'+esc(x.question)+'</dt><dd>'+esc(x.answer)+'</dd>').join('')+'</dl></details>':'';
@@ -704,10 +707,11 @@ function notifyIncident(index,newOnly=false){
  const rows=linked(issues[index]);
  const fixes=(state.incidentVersions?.[index]||[]).filter(r=>r.fixed);
  const lines=fixes.map(r=>data[r.app].name+' ('+r.os+') : le problème signalé en version '+r.affected+' est corrigé en '+r.fixed+'.');
- const message=lines.length?'Bonjour,\n\n'+lines.join('\n')+'\n\nMerci pour votre signalement !':'';
+ const mixed=new Set([...rows,...fixes].map(t=>data[t.app].brand)).size>1;
+ const message=mixed?'Bonjour,\n\nUne mise à jour concerne ton signalement. Merci pour ton retour !':lines.length?'Bonjour,\n\n'+lines.join('\n')+'\n\nMerci pour votre signalement !':'';
  const coverage=noticeCoverage(index);
  const recipients=newOnly?rows.filter(t=>!coverage.sent.has(t.id)):rows;
- handleWork('reply',recipients.map(t=>t.id),{index,message:newOnly?coverage.last?.text||message:message,key:newOnly?coverage.key:null})
+ handleWork('reply',recipients.map(t=>t.id),{index,message:newOnly&&!mixed?coverage.last?.text||message:message,key:newOnly?coverage.key:null})
 }
 function noticeControl(index,records){
  if(!records.length)return '<p>Aucun ticket rattaché pour le moment.</p>';
@@ -727,7 +731,7 @@ function incidentSummary(i,records){
 }
 function incidentSheet(i,item,records,lane){
  const header='<header class="case-header"><div class="case-meta"><a href="#incidents">‹ Incidents</a><span>'+esc(state.states[lane])+'</span></div><h1>'+esc(item.title)+'</h1>'+(item.description?'<p class="detailtext">'+esc(item.description)+'</p>':'')+'<div class="case-apps">'+item.apps.map(id=>appLink(data[id])).join('')+btn('Modifier l’incident','edit-incident')+'</div></header>';
- const testimony='<section class="case-card testimony"><h2>Témoignages</h2><p class="case-volume"><strong>'+records.length+'</strong> tickets liés · '+new Set(records.map(t=>t.pref?.verified?t.pref.email.toLowerCase():t.id)).size+' demandeurs</p><div id="incident-returns">'+incidentReturns(records)+'</div>'+(records.length?btn('Consulter les tickets liés','linked'):'<p>Aucun ticket lié.</p>')+'</section>';
+ const testimony='<section class="case-card testimony"><h2>Témoignages</h2><p class="case-volume"><strong>'+records.length+'</strong> tickets liés · '+new Set(records.map(t=>t.pref?.verified?t.pref.ref:t.id)).size+' demandeurs</p><div id="incident-returns">'+incidentReturns(records)+'</div>'+(records.length?btn('Consulter les tickets liés','linked'):'<p>Aucun ticket lié.</p>')+'</section>';
  return '<div class="incident-sheet">'+header+incidentSummary(i,records)+'<div class="case-grid"><div>'+testimony+impactPanel(i)+'</div><div><section class="case-card case-message"><h2>Messages aux demandeurs</h2>'+noticeControl(i,records)+'</section>'+helpAdmin(i)+'</div></div></div>'
 }
 function ideaReleaseKey(r){return String(r.publication)}
@@ -764,7 +768,8 @@ function ideaReleaseEditor(index){
 }
 function announceIdea(index,n){
  const row=state.ideaReleases[index][n];
- const message='Bonjour,\n\nVotre suggestion « '+ideas[index].title+' » est disponible dans '+data[row.app].name+' sur '+row.os+', à partir de la version '+row.version+'.\n\nMerci pour votre idée !';
+ const mixed=linked(ideas[index]).some(t=>data[t.app].brand!==data[row.app].brand);
+ const message=mixed?'Bonjour,\n\nVoici des nouvelles de ta suggestion. Merci pour ton idée !':'Bonjour,\n\nVotre suggestion « '+ideas[index].title+' » est disponible dans '+data[row.app].name+' sur '+row.os+', à partir de la version '+row.version+'.\n\nMerci pour votre idée !';
  handleWork('reply',releaseAudience(index,row).map(t=>t.id),{kind:'idee',index,key:ideaReleaseKey(row),message})
 }
 function itemDetail(isIdea,i){
@@ -772,7 +777,7 @@ function itemDetail(isIdea,i){
  const records=linked(item),lane=(isIdea?state.ideas:state.inc)[i]??i%3;
  if(!isIdea)return incidentSheet(i,item,records,lane);
  const header='<header class="case-header"><div class="case-meta"><a href="#idees">‹ Retour aux idées</a><span>'+esc(state.lists[lane])+'</span></div><h1>'+esc(item.title)+'</h1><p>Idée de '+esc(item.author||'source à préciser')+'</p><div class="case-apps">'+item.apps.map(id=>appLink(data[id])).join('')+btn('Modifier l’idée','edit-idea')+'</div></header>';
- const testimony=records.length?'<p>'+records.length+' tickets liés · '+new Set(records.map(t=>t.pref?.verified?t.pref.email.toLowerCase():t.id)).size+' demandeurs</p>'+btn('Consulter les tickets liés','linked'):'<p>Aucun ticket lié.</p>';
+ const testimony=records.length?'<p>'+records.length+' tickets liés · '+new Set(records.map(t=>t.pref?.verified?t.pref.ref:t.id)).size+' demandeurs</p>'+btn('Consulter les tickets liés','linked'):'<p>Aucun ticket lié.</p>';
  return header+'<div class="case-grid"><div>'+(item.description?panel('<h2>Description</h2><p class="detailtext">'+esc(item.description)+'</p>'):'')+ideaReleasePanel(i)+'</div><div>'+panel('<h2>Témoignages</h2>'+testimony)+'</div></div>'
 }
 function dossierReturn(path){
@@ -855,7 +860,10 @@ document.addEventListener('click',e=>{
  activityTrip={origin:route,destination,period,x:scrollX,y:scrollY,tableX:a.closest('.scroll')?.scrollLeft||0};
  history.replaceState({...history.state,activityTrip},'')
 },true);
-async function go(){lastImpactRemoval=null;prior=route;route=location.hash.slice(1)||'dashboard';[key,arg]=route.split('/');const opening=key==='ticket'&&prior.split('/')[0]==='tickets';
+async function go(){
+ if(location.hash.startsWith('#contacts/')&&!/^#contacts\/[a-f0-9]{32}$/.test(location.hash))
+    history.replaceState(null,'',location.pathname+'#contacts');
+ lastImpactRemoval=null;prior=route;route=location.hash.slice(1)||'dashboard';[key,arg]=route.split('/');const opening=key==='ticket'&&prior.split('/')[0]==='tickets';
  if(key==='statistiques')statsPresentation.openLink(route);
  const returning=key==='tickets'&&prior.startsWith('ticket/')&&ticketReturn?.route===route;
  if(opening&&ticketReturn?.opened!=='#'+route){rememberTicketList('#'+route);ticketReturn.route=prior}
@@ -894,3 +902,19 @@ document.onclick=async e=>{if(e.target.dataset.removeFilter){const field=$(e.tar
 $('cancel').onclick=()=>$('dialog').close();
 $('form').onsubmit=async e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(key==='dashboard'){const brands=Object.fromEntries(Object.keys(groups).map(b=>[b,Number(f['brand-'+b])]));state.priorityRules={brands,threshold:+f.threshold,reach:+f.reach,sav:+f.sav,watch:+f.watch}}else{let lanes=key==='idees'?state.lists:state.states;let n=f.name.trim();if(!n||lanes.includes(n)){$('error').textContent='Choisis un nom distinct.';return}lanes.push(n)}const name=key==='dashboard'?'priorityRules':key==='idees'?'lists':'states';if(!await writeView('regle',{name,value:state[name]}))return;if(key==='dashboard')hydrateCatalog(await readView('catalogue'));$('dialog').close();render()};
 anchor=new Date().toISOString().slice(0,23).replace('T',' ');hydrateCatalog(window.atelierInitial);delete window.atelierInitial;go();
+
+document.addEventListener('click',async e=>{
+ if(!e.target.closest('[data-action=rotation-privee]')||key!=='ticket')return;
+ if(!confirm('As-tu vérifié la demande indépendamment de ce lien ? Le lien actuel sera révoqué.'))return;
+ const host=e.target.closest('section');
+ try{
+  const result=await postView('rotation',{id:Number(arg),verification:true});
+  if(!host.isConnected)return;
+  const link=document.createElement('a');
+  link.href=mtWeb.support.href+'#suivi/'+result.nouveau;
+  link.textContent='Nouveau lien privé (affiché une seule fois)';
+   const copy=document.createElement('button');copy.textContent='Copier le lien';
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(link.href);copy.textContent='Lien copié'}catch{link.textContent=link.href}};
+  host.replaceChildren(link,copy);
+ }catch(error){host.textContent=error.message}
+});
