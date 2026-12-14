@@ -54,6 +54,7 @@ const ticketUI=(()=>{
         if(priv) {
             root.classList.remove('mt-ticket');
             root.innerHTML=privateCard(t,draft,notice,date,labels);
+            if(typeof mtWeb!=='undefined')mtWeb.inform(root.querySelector('#note-form'),'note');
             root.querySelector('.jump-exchange').onclick=()=>root.querySelector('.atelier-thread li:last-child').scrollIntoView();
             await bindPrivateMail(secret);
             ticketChat(t.application_id,{id:t.id,type:t.type_ticket==='nouveaute'?1:0});
@@ -96,6 +97,10 @@ const ticketUI=(()=>{
         const main=document.querySelector('#mt-public');if(!main)return;
         const root=document.createElement('div');main.replaceChildren(root);
         const confirmation=/^#confirmation\/([a-f0-9]{64})$/.exec(location.hash);
+        if(confirmation && typeof mtWeb!=='undefined'){
+            mtWeb.confirmAddress(root,()=>request('/api/public/confirmation',{secret:confirmation[1],body:{}}));
+            return;
+        }
         if(confirmation){request('/api/public/confirmation',{secret:confirmation[1],body:{}}).then(()=>{root.textContent='Adresse confirmée. Le suivi est activé pour ce ticket.'}).catch(e=>{root.textContent=e.message});return}
         const match=/^#suivi\/([a-f0-9]{64})$/.exec(location.hash);
         root.classList.toggle('mt-ticket',!!match);

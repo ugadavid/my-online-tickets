@@ -40,5 +40,41 @@ const mtWeb=(()=>{
     async function logout(){
         try{await request('/api/deconnexion',{method:'POST'});}finally{sessionStorage.removeItem(key);location.replace(new URL('./',location.href));}
     }
-    return {request,session,logout,logo,support};
+    function inform(container,context) {
+        const messages = {
+            ticket: 'David Subileau (EI) utilise ta demande pour assurer le support et améliorer ses applications. E-mail facultatif. Évite les données sensibles. Conservation jusqu’à 12 mois après le dernier échange utile.',
+            note: 'Ta précision rejoint le fil privé. Évite les données sensibles. Le dossier est conservé jusqu’à 12 mois après le dernier échange utile.',
+            mail: 'Seul ce ticket est concerné. En confirmant, tu acceptes ses notifications. Tu peux les arrêter dans le fil à tout moment. Sans confirmation, ta demande est supprimée sous 48 h. Suivi limité à 12 mois après le dernier échange utile.',
+            manage: 'Garde ton lien privé. Il permet aussi de gérer le suivi. L’arrêt des notifications conserve le lien et peut laisser ton adresse visible dans le fil.'
+        };
+        const notice=document.createElement('p');
+        notice.className='mt-notice';
+        const link=document.createElement('a');
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.href='confidentialite.html'+(context==='manage'?'#droits':context==='mail'?'#suivi':'#ticket');
+        link.textContent=context==='manage'?'Faire effacer mon adresse':'Confidentialité et droits';
+        notice.append(messages[context]+' ',link);
+        const send=container.querySelector('button.primary');
+        if (context==='ticket' && send) send.before(notice);
+        else container.prepend(notice);
+    }
+    function confirmAddress(root,submit) {
+        root.innerHTML='<article class="client-card"><header><h1>My Tickets</h1></header><section class="client-fields"><h2>Confirmer mon adresse</h2><p>Je souhaite recevoir par e-mail les réponses à ce ticket. Je peux arrêter les notifications depuis mon lien privé à tout moment.</p><button class="primary" type="button">Activer le suivi de ce ticket</button><p role="status"></p></section></article>';
+        const button=root.querySelector('button'), status=root.querySelector('[role=status]');
+        button.onclick=async()=>{
+            if(button.disabled || !root.isConnected)return;
+            button.disabled=true;
+            try {
+                await submit();
+                if(!root.isConnected)return;
+                root.querySelector('section').innerHTML='<h2>Adresse confirmée</h2><p>Le suivi est activé pour ce ticket. Tu peux fermer cet onglet et retrouver le fil avec le lien privé que tu as reçu au dépôt.</p>';
+                history.replaceState(null,'',location.pathname+location.search);
+            } catch(error) {
+                status.textContent=error.message+' Si nécessaire, demande un nouveau lien depuis ton ticket.';
+                button.disabled=false;
+            }
+        };
+    }
+    return {request,session,logout,logo,support,inform,confirmAddress};
 })();

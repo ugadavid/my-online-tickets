@@ -1,0 +1,30 @@
+.mt-info{background:#f6f4f8;color:#30243c;margin:0;font:1rem/1.6 "Segoe UI",Roboto,sans-serif}
+.mt-info main{width:min(47rem,100%);margin:clamp(0px,4vw,48px) auto;background:#fff;box-shadow:0 10px 32px #40314c0c;border-radius:20px;overflow:hidden}
+.mt-info :is(header,section,footer,.mt-index){padding:clamp(1.25rem,5vw,2.4rem);border-bottom:1px solid #e8e2eb}
+.mt-info header{background:linear-gradient(115deg,#33273e,#603764);color:white}
+.mt-name{font-weight:bold;display:flex;align-items:center;gap:.7em}
+.mt-name span{background:#e2c6ee;color:#392744;display:inline-grid;place-items:center;transform:rotate(-8deg);width:2em;height:2em;border-radius:.45em}
+.mt-info h1,.mt-info h2{font:400 clamp(1.6rem,4vw,2rem)/1.16 Georgia,serif;margin:0 0 .65em}
+.mt-info h1{font-size:clamp(2rem,6vw,3rem);margin:.55em 0 .3em}
+.mt-info h3{margin:1.35em 0 .35em;font-size:1.1em}
+.mt-info p:last-child{margin-bottom:0}
+.mt-info address{font-style:normal}
+.mt-info nav,.mt-legal{display:flex;gap:.55rem 1.25rem;flex-wrap:wrap}
+.mt-info a,.mt-legal a,.mt-notice a{color:#5d326d;text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}
+.mt-info a:hover,.mt-legal a:hover,.mt-notice a:hover{color:#8e2d56}
+.mt-info a:focus-visible,.mt-legal a:focus-visible,.mt-notice a:focus-visible{outline:3px solid #784083;outline-offset:3px}
+.mt-info .mt-index{padding-block:1.1rem}
+.mt-contact{background:#f6f2f8;padding:1.1em;border-radius:12px;display:grid;grid-template-columns:1fr auto;gap:.5em 1em}
+.mt-info small{display:block;color:#685d70;margin-top:1.5em}
+.mt-legal,.mt-notice{font:400 .9rem/1.5 "Segoe UI",Roboto,sans-serif;color:#554b5d}
+.mt-legal{justify-content:center;padding:1.6rem 1rem 2rem;text-align:center}
+.mt-notice{margin:0;max-width:65ch;overflow-wrap:anywhere}
+.public-page #mt-public{padding-bottom:0}
+.public-page .mt-legal{padding-bottom:6rem}
+@media(max-width:39rem){.mt-info main{border-radius:0;margin:0}.mt-contact{grid-template-columns:1fr;gap:0}.mt-contact a+strong{margin-top:1em}.mt-legal{padding-inline:3.6rem}}
+@media print{.mt-info header{color:black;background:white}.mt-info main{overflow:visible;margin:0;box-shadow:none}.mt-legal,.mt-info nav{display:none}}
+.public-page .client-card header{background-color:var(--accent,#583961)}
+.public-page .client-card .client-fields .primary{background-color:var(--accent,#583961)}
+.public-page .mail-controls,.public-page .client-fields,.public-page .mail-controls label{min-width:0;overflow-wrap:anywhere}
+.public-page .mail-controls input{min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:30rem){.public-page .client-card header{padding:1.2rem}.public-page .client-card h1{font-size:2rem}.public-page .client-fields{padding:1rem}}

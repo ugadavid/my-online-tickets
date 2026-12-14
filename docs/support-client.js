@@ -29,6 +29,7 @@ function renderSupport(root,app,path,request) {
     arg=location.search;
     root.innerHTML=publicPage(i);
     const form=$('client-ticket'),f=form.elements;
+    if(typeof mtWeb!=='undefined')mtWeb.inform(form,'ticket');
     f.body.maxLength=6000;
     guideClient(i);ticketChat(i);
     clientVersions(i,new URLSearchParams(location.search).get('version'));
@@ -65,6 +66,7 @@ async function bindPrivateMail(secret,confirmation='') {
     const pref=await ticketUI.request('/api/public/mail',{secret});if(!box.isConnected)return;
     const active=pref.status==='active',pending=pref.status==='pending';
     box.innerHTML='<details><summary>'+(active?'Notifications par e-mail activées':pending?'Confirmer mon adresse':'Me prévenir par e-mail pour ce ticket')+'</summary><div class="mail-controls">'+(pending||active?'<p>'+esc(pref.email)+'</p>'+(pending?'<p>Un e-mail de confirmation a été demandé. Ouvre son lien pour activer le suivi.</p>':'')+'<button type="button" data-mail="stop">'+(pending?'Annuler la demande':'Désactiver pour ce ticket')+'</button>':'<label>Adresse e-mail <input type="email" required maxlength="254"></label><button type="button" data-mail="request">Demander la confirmation</button>')+'<span role="status"></span></div></details>';
+    if(typeof mtWeb!=='undefined')mtWeb.inform(box.querySelector('.mail-controls'),active||pending?'manage':'mail');
     box.onclick=async e=>{
         const action=e.target.dataset.mail;if(!action||box.inert)return;
         const input=box.querySelector('input');if(input&&!input.reportValidity())return;
