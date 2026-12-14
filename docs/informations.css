@@ -28,3 +28,20 @@
 .public-page .mail-controls,.public-page .client-fields,.public-page .mail-controls label{min-width:0;overflow-wrap:anywhere}
 .public-page .mail-controls input{min-width:0;width:100%;box-sizing:border-box}
 @media(max-width:30rem){.public-page .client-card header{padding:1.2rem}.public-page .client-card h1{font-size:2rem}.public-page .client-fields{padding:1rem}}
+
+.mt-info.mt-brand{background:var(--paper);color:var(--ink)}
+.mt-brand header{background:linear-gradient(115deg,var(--ink),var(--end));border-bottom:4px solid var(--tone)}
+.mt-brand .mt-name{font:650 1.2rem/1.2 system-ui,sans-serif;letter-spacing:-.03em}
+.mt-brand .mt-name img{width:2.55rem;height:2.55rem;padding:.2rem;border-radius:.75rem;object-fit:contain;background:var(--paper)}
+.mt-brand .mt-name small{margin:0 0 0 auto;color:var(--tone);font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:.73rem}
+.mt-brand .mt-contact{background:var(--tint);border-inline-start:3px solid var(--tone)}
+.mt-brand a,.mt-brand a:hover{color:var(--link)}
+.mt-brand a:hover{text-decoration-thickness:2px}
+.mt-brand a:focus-visible{outline-color:var(--link)}
+.mt-brand :is(section,footer){border-color:color-mix(in srgb,var(--ink) 13%,white)}
+.mt-brand :target h2:first-child{text-decoration:underline;text-decoration-color:var(--tone);text-underline-offset:.24em}
+.mt-brand h2{line-height:1.28}
+.mt-brand .mt-index{background:var(--tint);border:0}
+.mt-brand footer small{margin-top:1rem}
+@media(max-width:25rem){.mt-brand .mt-name small{display:none}}
+@media print{.mt-brand header{background:white;color:black}.mt-brand .mt-name small{color:black}.mt-brand h2{break-after:avoid}}

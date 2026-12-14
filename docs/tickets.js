@@ -26,7 +26,8 @@ const ticketUI=(()=>{
         const path='/api/public/applications/'+encodeURIComponent(id);
         const app=await request(path);
         if(!root.isConnected)return;
-        renderSupport(root,app,path,request);
+        if(typeof mtWeb!=='undefined')await mtWeb.activityNotice(root,app);
+        if(root.isConnected)renderSupport(root,app,path,request);
     }
     function listHash(params){return '#tickets/filtre?'+params.toString()}
     async function list(root,params){
@@ -52,6 +53,8 @@ const ticketUI=(()=>{
         const t=await request(path,auth);if(!root.isConnected || !accept(t))return;
         const summary=t.application+' · '+t.plateforme+' · '+t.version;
         if(priv) {
+            if(typeof mtWeb!=='undefined' && !root.hasChildNodes())await mtWeb.activityNotice(root,t);
+            if(!root.isConnected)return;
             root.classList.remove('mt-ticket');
             root.innerHTML=privateCard(t,draft,notice,date,labels);
             if(typeof mtWeb!=='undefined')mtWeb.inform(root.querySelector('#note-form'),'note');
@@ -93,8 +96,9 @@ const ticketUI=(()=>{
         (key==='dossier'?thread(root,{id,params}):list(root,params)).catch(e=>failure(root,e));
     }
     function publicPage(){
-        if(!MT_API){const main=document.querySelector('#mt-public');if(main)main.innerHTML='<article class="client-card"><header><h1>Support de Voyelles</h1></header><section class="client-fields"><p>Le support attend le raccordement de l’API OVH.</p></section></article>';return;}
+        if(!MT_API){const main=document.querySelector('#mt-public');if(main)main.innerHTML='<article class="client-card"><header><h1>Assistance</h1></header><section class="client-fields"><p>Le support attend le raccordement de l’API OVH.</p></section></article>';return;}
         const main=document.querySelector('#mt-public');if(!main)return;
+        if(typeof mtWeb!=='undefined')mtWeb.selectNotice();
         const root=document.createElement('div');main.replaceChildren(root);
         const confirmation=/^#confirmation\/([a-f0-9]{64})$/.exec(location.hash);
         if(confirmation && typeof mtWeb!=='undefined'){

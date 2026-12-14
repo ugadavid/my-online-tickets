@@ -40,6 +40,51 @@ const mtWeb=(()=>{
     async function logout(){
         try{await request('/api/deconnexion',{method:'POST'});}finally{sessionStorage.removeItem(key);location.replace(new URL('./',location.href));}
     }
+    // Une page par activité, sans répertoire de marques dans le front.
+    // Les liens sont toujours relatifs au dossier du site Pages.
+    let noticePath='';
+    const verified=new Set();
+    function selectNotice(path='',name='') {
+        noticePath=path;
+        document.title=name?'Assistance · '+name:'Assistance';
+        const nav=document.querySelector('.mt-legal');
+        if(!nav)return;
+        for(const a of nav.querySelectorAll('a')){
+            if(!a.dataset.original)a.dataset.original=a.getAttribute('href');
+            const original=a.dataset.original;
+            const section=original.includes('#droits')?'droits':
+                original.startsWith('mentions-legales')?'mentions-legales':'confidentialite';
+            a.setAttribute('href',path?path+'#'+section:original);
+        }
+    }
+    async function activityNotice(root,record) {
+        let activity=record.activite;
+        if(!activity && /^[1-9][0-9]*$/.test(String(record.application_id))){
+            // Le fil MT-017 ne renvoie que l’identifiant d’application.
+            // La lecture publique ne reçoit jamais le jeton du ticket.
+            try {
+                const r=await request('/api/public/applications/'+record.application_id,{signal:AbortSignal.timeout(4000)});
+                if(r.ok){
+                    const app=await r.json();
+                    if(String(app.id)===String(record.application_id))activity=app.activite;
+                }
+            }catch{ /* Le fil reste accessible en cas de panne du catalogue. */ }
+        }
+        if(!root.isConnected)return;
+        const name=typeof activity==='string'?activity.trim():'';
+        const slug=name.toLowerCase();
+        if(!/^[a-z][a-z0-9-]{0,62}$/.test(slug))return;
+        const path=slug+'/index.html';
+        if(!verified.has(path)){
+            try{
+                const r=await fetch(new URL(path,support),{method:'HEAD',credentials:'omit',
+                    redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(3500)});
+                if(!r.ok||!r.headers.get('Content-Type')?.toLowerCase().includes('text/html'))return;
+                verified.add(path);
+            }catch{return}
+        }
+        if(root.isConnected)selectNotice(path,name);
+    }
     function inform(container,context) {
         const messages = {
             ticket: 'David Subileau (EI) utilise ta demande pour assurer le support et améliorer ses applications. E-mail facultatif. Évite les données sensibles. Conservation jusqu’à 12 mois après le dernier échange utile.',
@@ -52,7 +97,7 @@ const mtWeb=(()=>{
         const link=document.createElement('a');
         link.target='_blank';
         link.rel='noopener noreferrer';
-        link.href='confidentialite.html'+(context==='manage'?'#droits':context==='mail'?'#suivi':'#ticket');
+        link.href=(noticePath||'confidentialite.html')+(context==='manage'?'#droits':context==='mail'?'#suivi':'#ticket');
         link.textContent=context==='manage'?'Faire effacer mon adresse':'Confidentialité et droits';
         notice.append(messages[context]+' ',link);
         const send=container.querySelector('button.primary');
@@ -60,7 +105,7 @@ const mtWeb=(()=>{
         else container.prepend(notice);
     }
     function confirmAddress(root,submit) {
-        root.innerHTML='<article class="client-card"><header><h1>My Tickets</h1></header><section class="client-fields"><h2>Confirmer mon adresse</h2><p>Je souhaite recevoir par e-mail les réponses à ce ticket. Je peux arrêter les notifications depuis mon lien privé à tout moment.</p><button class="primary" type="button">Activer le suivi de ce ticket</button><p role="status"></p></section></article>';
+        root.innerHTML='<article class="client-card"><header><h1>Confirmer le suivi</h1></header><section class="client-fields"><h2>Confirmer mon adresse</h2><p>Je souhaite recevoir par e-mail les réponses à ce ticket. Je peux arrêter les notifications depuis mon lien privé à tout moment.</p><button class="primary" type="button">Activer le suivi de ce ticket</button><p role="status"></p></section></article>';
         const button=root.querySelector('button'), status=root.querySelector('[role=status]');
         button.onclick=async()=>{
             if(button.disabled || !root.isConnected)return;
@@ -76,5 +121,5 @@ const mtWeb=(()=>{
             }
         };
     }
-    return {request,session,logout,logo,support,inform,confirmAddress};
+    return {request,session,logout,logo,support,selectNotice,activityNotice,inform,confirmAddress};
 })();
