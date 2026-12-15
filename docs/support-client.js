@@ -70,11 +70,12 @@ function bindPrivateMail(secret,profile,status='off'){
         return ticketUI.request('/api/public/mail',{secret,body:{action,email,renvoi}});
     });
 }
-function privateCard(t, draft, notice, date, labels) {
+function privateCard(t,draft,notice,labels){
     const i=t.application_id;
     data.length=0;data[i]={...t,name:t.application,brand:t.activite};
-    const logo=t.logo_ref?'<img class="client-app-logo" src="'+esc(mtWeb.logo(t.logo_ref))+'" alt="">':'<span class="client-icon">'+esc(t.apparence.symbol)+'</span>';
-    const answers=t.reponses.length?'<details class="ticket-answers"><summary>Réponses au parcours ('+t.reponses.length+')</summary><dl>'+t.reponses.map(r=>'<dt>'+esc(r.question)+'</dt><dd>'+esc(r.answer)+'</dd>').join('')+'</dl></details>':'';
-    const conversation=t.fil.map((m,n)=>'<li class="'+(m.auteur==='demandeur'?'visitor':'atelier')+'"><div><b>'+esc(m.auteur==='demandeur'?'Toi':'Équipe '+t.application)+'</b> · <small>'+esc(date(m.enregistre_le))+'</small></div><p>'+esc(m.texte??labels[m.geste])+'</p>'+(n===0?answers:'')+'</li>').join('');
-    return '<article class="client-card" style="'+clientColors(t.apparence.color)+'"><header>'+logo+'<div><h1>'+esc(t.application)+'</h1><small>Ticket nº '+Number(t.id)+'</small></div></header><section class="client-fields"><h2>'+esc(t.objet)+'</h2><small>'+esc(t.plateforme+' · '+t.version)+'</small><button type="button" class="jump-exchange" '+(t.fil.length<2?'hidden':'')+'>Aller au dernier échange</button><ol class="atelier-thread">'+conversation+'</ol><div class="mt-controls" id="client-returns"></div><details '+(draft?'open':'')+'><summary>Ajouter une précision</summary><form id="note-form">'+field('Ta précision','<textarea required name="note" rows="3" maxlength="6000"></textarea>')+'<button class="primary">Ajouter à mon ticket</button></form></details><p role="alert">'+esc(notice)+'</p>'+mailSlot()+'</section><footer class="client-signature">'+logoImage('activity',t.activite,'client-brand-logo')+'<span>Une application '+esc(t.activite)+'</span></footer></article>';
+    const messages=t.fil.map(m=>({team:m.auteur==='demandeur'?null:t.application,text:m.texte??labels[m.geste],
+        at:m.enregistre_le.replace(' ','T').slice(0,23)+'Z'}));
+    return filClient({id:t.id,app:t.application,brand:t.activite,profile:t,style:t.apparence,
+        appLogo:logoImage('app',i,''),brandLogo:logoImage('activity',t.activite,''),subject:t.objet,os:t.plateforme,
+        version:t.version,messages,answers:t.reponses,problem:t.type_ticket==='dysfonctionnement',last:t.dernier_retour,draft,notice});
 }

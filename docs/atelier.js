@@ -43,6 +43,7 @@ function openPopup(dialog,extra=()=>null){
  dialog.showModal()
 }
 function dismissPopup(dialog){
+ if(dialog.classList.contains('mt-rotation'))return;
  if(dialog.dataset.saving)return;
  const session=popupSessions.get(dialog);
  if(!session||session.initial===session.snapshot()){dialog.close();return}
@@ -420,14 +421,13 @@ async function handleWork(action,ids,notice=null){
  const fromList=reply&&!notice&&key==='tickets';
  let selectionSummary='';
  if(fromList){
-  selectionSummary='<p>Ta réponse apparaîtra sur <strong>'+preview.total+' tickets</strong> · '+audienceText(preview.emails,preview.remises)+'</p><details class="reply-selection"><summary>Voir les tickets concernés</summary><ul></ul></details>';
+  selectionSummary='<details class="reply-selection"><summary>Voir les tickets concernés</summary><ul></ul></details>';
  }
  dialog.className='work-dialog';
  dialog.setAttribute('aria-labelledby','work-heading');
  const title=notice?'Prévenir les demandeurs':actions[action];
  const submit=notice?'Publier sur les tickets':actions[action];
- const count=preview.total+' ticket'+(preview.total>1?'s':'');
- const audience=fromList?selectionSummary:'<p>'+count+(reply?' · '+audienceText(preview.emails,preview.remises):'')+'</p>';
+ const audience='<p class="mt-prevu">'+(reply?annonceEnvoi(preview,fromList||!!notice):preview.total+' ticket'+(preview.total>1?'s':''))+'</p>'+selectionSummary;
  dialog.innerHTML='<form class="client-fields"><header class="work-head"><button type="button" aria-label="Annuler" title="Annuler">×</button><h2 id="work-heading">'+esc(title)+'</h2><button class="primary" type="submit" aria-label="'+esc(submit)+'" title="'+esc(submit)+'">✓</button></header>'+audience+(reply?field('Message sur le lien privé','<textarea autofocus required name="message" rows="8"></textarea>'):action==='ignore'?field('Motif interne (facultatif)','<textarea autofocus name="message"></textarea>'):'')+'<p role="status"></p></form>';
  const f=dialog.querySelector('form');dialog.onclose=()=>dialog.remove();f.querySelector('[type=button]').onclick=()=>dismissPopup(dialog);
  const requestId=crypto.randomUUID(),recipients=f.querySelector('.reply-selection');
@@ -448,7 +448,16 @@ async function handleWork(action,ids,notice=null){
   try{
    await postView('envois',{id:requestId,selection,token:preview.token,action,text});
    forgetView();dialog.close();await render();
-  }catch(error){preview=await postView('selection',{selection});f.querySelector('[role=status]').textContent=error.message+' · '+preview.total+' tickets · '+audienceText(preview.emails,preview.remises);return}finally{f.inert=false}
+  }catch(error){
+   f.querySelector('[role=status]').textContent=error.message;
+   if(error.status===409){
+    preview=await postView('selection',{selection});
+    f.querySelector('.mt-prevu').textContent=reply?annonceEnvoi(preview,fromList||!!notice):preview.total+' tickets';
+    if(recipients){recipients.open=false;recipients.querySelector('ul').replaceChildren()}
+    f.querySelector('[type=submit]').disabled=!preview.total;
+   }
+   return;
+  }finally{f.inert=false}
   if(fromList){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');
    feedback.className='reply-feedback';
@@ -518,18 +527,18 @@ function ticketList(){
  cols.push(['Application',t=>'<span class="list-app">'+(logoImage('app',t.app,'mini-logo')||icon(data[t.app]))+esc(data[t.app].name)+'</span>']);
  if(ticketKind==='')cols.push(['Type',t=>'<span role="img" aria-label="'+kinds[t.type]+'" title="'+kinds[t.type]+'" class="kind-symbol '+(t.type?'idea':'problem')+'">'+(t.type?'✦':'!')+'</span>']);
  if(!ticketOS||!ticketVersion)cols.push([ticketOS?'Version':ticketVersion?'Plateforme':'Publication',t=>[ticketOS?'':t.os,ticketVersion?'':t.version].filter(Boolean).map(esc).join(' · ')]);
- if(app)cols.push(['Demandeur',t=>esc(t.author)]);
+ cols.push(['Demandeur',t=>esc(vueTickets.demandeur(t))],['Suivi',vueTickets.badge]);
  cols.push(['Traitement',workLabel]);
  cols.push(['Étiquettes',t=>tagChips(t.id)]);
  cols.push(['Rattachement',linkCell]);
- const rows=filtered.slice(begin,begin+size).map(t=>'<tr'+(isPicked(t.id)?' class="ticket-picked"':'')+'>'+cols.map(([,value])=>'<td>'+value(t)+'</td>').join('')+'</tr>').join('');
+ const rows=filtered.slice(begin,begin+size).map(t=>vueTickets.ligne(cols,t,isPicked(t.id))).join('');
  visibleTicketIds=filtered.slice(begin,begin+size).map(t=>t.id);
  const pager='<div class="ticket-tools ticket-pager"><span>'+ (listTotal?page*size+1:0)+'–'+Math.min(listTotal,(page+1)*size)+' sur '+listTotal+'</span><label>Tickets par page <select data-page-size>'+ticketSizes.map(v=>opt(v,v,size)).join('')+'</select></label><button data-action="prev" '+(page?'':'disabled')+'>Précédent</button><button data-action="next" '+(page+1<pages?'':'disabled')+'>Suivant</button></div>';
  const headers=cols.map(c=>c[0]);headers[0]='<input type="checkbox" aria-label="Sélectionner la page" data-page-check '+(visibleTicketIds.every(id=>isPicked(id))?'checked':'')+'>';
- const chips=[['work-filter',workNames[workFilter]],['ticketKind',ticketKind!==''&&kinds[ticketKind]],['tag-filter',tagFilter],['only-unlinked',onlyUnlinked&&'Sans rattachement'],['ticketOS',ticketOS],['ticketSeries',ticketSeries],['ticketVersion',ticketVersion]].filter(([,v])=>v).map(([id,v])=>'<button class="filter-chip" data-remove-filter="'+id+'" aria-label="Retirer le filtre '+esc(v)+'">'+esc(v)+' ×</button>').join('');
+ const chips=[['ticketSuivi',vueTickets.suivis[ticketSuivi]],['work-filter',workNames[workFilter]],['ticketKind',ticketKind!==''&&kinds[ticketKind]],['tag-filter',tagFilter],['only-unlinked',onlyUnlinked&&'Sans rattachement'],['ticketOS',ticketOS],['ticketSeries',ticketSeries],['ticketVersion',ticketVersion]].filter(([,v])=>v).map(([id,v])=>'<button class="filter-chip" data-remove-filter="'+id+'" aria-label="Retirer le filtre '+esc(v)+'">'+esc(v)+' ×</button>').join('');
  const primary='<div class="ticket-tools"><input type="search" aria-label="Rechercher par objet, application ou numéro" placeholder="Objet, application ou nº de ticket…" id="subjectQuery" value="'+esc(subjectQuery)+'"><select id="period" aria-label="Période">'+(route.endsWith('/tous')?'<option selected value="all">Toutes les dates</option>':'')+periods.map((x,i)=>opt(i,x,route.endsWith('/tous')?-1:period)).join('')+'</select>'+appSelectors('ticket',ticketActivity,ticketApp)+'<button data-action="toggle-ticket-filters" aria-expanded="'+ticketFiltersOpen+'">Filtres</button><button data-export="tickets">Exporter la liste en CSV</button></div>';
- const filters='<div class="ticket-tools secondary-filters" '+(ticketFiltersOpen?'':'hidden')+'><select id="ticketKind" aria-label="Type">'+opt('','Tous les types',ticketKind)+kinds.map((x,i)=>opt(String(i),x,ticketKind)).join('')+'</select><select aria-label="Traitement" id="work-filter">'+opt('','Tous les traitements',workFilter)+Object.entries(workNames).map(([v,l])=>opt(v,l,workFilter)).join('')+'</select><label><input id="only-unlinked"  type="checkbox" '+(onlyUnlinked?'checked':'')+'> Sans rattachement</label><select aria-label="Filtrer par étiquette" id="tag-filter">'+opt('','Toutes les étiquettes',tagFilter)+tagNames().map(n=>opt(n,n,tagFilter)).join('')+'</select>'+releaseControls(app)+'</div>';
- return hero('Tickets','Les mots laissés au bureau des plaintes.')+panel((scope?dossierReturn(scope):'')+'<h2>'+listTotal+' tickets</h2>'+primary+filters+'<div class="ticket-tools">'+chips+(scope?btn('Retirer le filtre des témoignages liés','unScope'):'')+'</div>'+pager+selectionBar()+(rows?table(headers,rows):'<p>Aucun ticket pour cette sélection.</p>')+pager)
+ const filters='<div class="ticket-tools secondary-filters" '+(ticketFiltersOpen?'':'hidden')+'>'+vueTickets.filtre()+'<select id="ticketKind" aria-label="Type">'+opt('','Tous les types',ticketKind)+kinds.map((x,i)=>opt(String(i),x,ticketKind)).join('')+'</select><select aria-label="Traitement" id="work-filter">'+opt('','Tous les traitements',workFilter)+Object.entries(workNames).map(([v,l])=>opt(v,l,workFilter)).join('')+'</select><label><input id="only-unlinked"  type="checkbox" '+(onlyUnlinked?'checked':'')+'> Sans rattachement</label><select aria-label="Filtrer par étiquette" id="tag-filter">'+opt('','Toutes les étiquettes',tagFilter)+tagNames().map(n=>opt(n,n,tagFilter)).join('')+'</select>'+releaseControls(app)+'</div>';
+ return hero('Tickets','Les mots laissés au bureau des plaintes.')+panel((scope?dossierReturn(scope):'')+'<h2>'+listTotal+' tickets</h2>'+primary+filters+'<div class="ticket-tools">'+chips+(scope?btn('Retirer le filtre des témoignages liés','unScope'):'')+'</div>'+pager+selectionBar()+(rows?vueTickets.tableau(headers,rows):'<p>Aucun ticket pour cette sélection.</p>')+pager)
 
 }
 
@@ -558,19 +567,17 @@ function incidentReturns(records){
 }
 
 function mailPref(t){return t?.pref}
-function contactLink(ref,label='Ouvrir la fiche contact'){
- return '<a href="#contacts/'+esc(ref)+'">'+esc(label)+'</a>'
-}
+
 let contactQuery='',contactActivity='',contactApp='';
 function contactView(){
  if(arg){
   const entries=contactsView.tickets||[];
-  const back='<p><a href="#contacts">Tous les contacts</a></p>';
+  const back='<p><a href="#contacts">‹ Tous les contacts</a></p>';
   if(!entries.length)return panel('Contact introuvable.'+back);
-  const rows=entries.map(t=>'<tr><td><a href="#ticket/'+t.id+'">#'+t.id+' · '+esc(t.subject)+'</a></td><td>'+appLink(data[t.app])+'</td><td>'+(t.actif?'Activé':'Désactivé')+'</td></tr>').join('');
-  return hero(entries[0].libelle,'Contact · Adresse confirmée')+panel(back+'<h2>'+entries.length+' ticket'+(entries.length>1?'s':'')+'</h2>'+table(['Ticket','Application','Suivi par e-mail'],rows));
+  const rows=entries.map(t=>'<tr><td><a href="#ticket/'+t.id+'">#'+t.id+' · '+esc(t.subject)+'</a></td><td>'+appLink(data[t.app])+'</td><td>'+vueTickets.badge({suivi:'active'})+'</td></tr>').join('');
+  return hero(entries[0].libelle,'Contact · Adresse confirmée')+panel(back+'<div class="contact-email"><button type="button" data-address aria-label="Copier l’adresse">Copier l’adresse</button></div><h2>'+entries.length+' ticket'+(entries.length>1?'s':'')+'</h2>'+table(['Ticket','Application','Suivi'],rows));
  }
- const found=contactsView.contacts||[],rows=found.map(r=>'<tr><td>'+contactLink(r.ref,r.libelle)+'</td><td>'+r.n+'</td></tr>').join('');
+ const found=contactsView.contacts||[],rows=found.map(r=>'<tr><td>'+vueTickets.adresse(r.ref,r.libelle)+'</td><td>'+r.n+'</td></tr>').join('');
  const filters='<div class="ticket-tools"><input id="contactQuery" type="search" aria-label="Rechercher une adresse e-mail" placeholder="Rechercher une adresse e-mail…" value="'+esc(contactQuery)+'">'+appSelectors('contact',contactActivity,contactApp)+'</div>';
  return hero('Contacts','Les adresses confirmées et leurs tickets.')+panel(filters+'<h2>'+found.length+' contact'+(found.length>1?'s':'')+'</h2>'+(rows?table(['Adresse','Tickets'],rows):contactQuery?'<p>Aucun contact pour cette recherche.</p>':'<p>Aucune adresse confirmée pour le moment.</p>'))
 
@@ -578,8 +585,7 @@ function contactView(){
 
 function ticketContact(t){
  const pref=mailPref(t);
- const status={active:'Suivi activé pour ce ticket',pending:'Adresse en attente de confirmation',off:'Suivi désactivé pour ce ticket'};
- return '<section class="case-card case-message"><h2>Contact</h2><strong>'+esc(t.author)+'</strong>'+(pref?'<p style="overflow-wrap:anywhere">'+(pref.verified?contactLink(pref.ref):'')+'</p><p>'+esc(status[pref.status]||'')+'</p>':'<p>Aucun suivi actif pour ce ticket.</p>')+btn('Remplacer le lien privé','rotation-privee')+'</section>'
+ return vueTickets.contact(t,pref,pref?.email);
 }
 function ticketConversation(t,client=false){
  const questions=t.responses?.length?'<details class="ticket-answers"><summary>Réponses au parcours ('+t.responses.length+')</summary><dl>'+t.responses.map(x=>'<dt>'+esc(x.question)+'</dt><dd>'+esc(x.answer)+'</dd>').join('')+'</dl></details>':'';
@@ -588,20 +594,20 @@ function ticketConversation(t,client=false){
  for(const e of workLog.get(t.id)||[]){
   const reply=['reply','answerClose'].includes(e.action);
   if(client&&!reply)continue;
-  events.push({at:e.at,who:reply?(client?'Équipe '+data[t.app].name:'Atelier'):'Traitement interne',text:e.text,side:reply?'atelier':'internal',action:client||e.action==='reply'?'':actions[e.action]})
+  events.push({at:e.at,notification:reply&&!client?e.notification:null,who:reply?(client?'Équipe '+data[t.app].name:'Atelier'):'Traitement interne',text:e.text,side:reply?'atelier':'internal',action:client||e.action==='reply'?'':actions[e.action]})
  }
  events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
  events.unshift({at:t.receivedAt,who:visitor,text:t.body||t.subject,side:'visitor',extra:questions});
- return '<ol class="atelier-thread">'+events.map(e=>'<li class="'+e.side+'"><div><b>'+esc(e.who)+'</b> · <small>'+(e.at?esc(new Date(e.at).toLocaleString('fr-FR')):'Date inconnue')+'</small></div>'+(e.action?'<small>'+esc(e.action)+'</small>':'')+(e.text?'<p>'+esc(e.text)+'</p>':'')+(e.extra||'')+'</li>').join('')+'</ol>'
+ return '<ol class="atelier-thread">'+events.map(e=>'<li class="'+e.side+'"><div><b>'+esc(e.who)+'</b> · <small>'+(e.at?esc(new Date(e.at).toLocaleString('fr-FR')):'Date inconnue')+'</small>'+pastilleEnvoi(e.notification)+'</div>'+(e.action?'<small>'+esc(e.action)+'</small>':'')+(e.text?'<p>'+esc(e.text)+'</p>':'')+(e.extra||'')+'</li>').join('')+'</ol>'
 }
 function ticket(id){
  const t=tickets.find(t=>t.id===Number(id));if(!t)return home();
  const labels=tagsFor(t.id),target=targetOf(t);
- const header='<header class="case-header ticket-heading"><div class="case-meta"><a href="'+esc(back)+'">‹ '+(back.startsWith('#contacts/')?'Retour au contact':back.startsWith('#incident/')?'Retour à l’incident':back.startsWith('#idee/')?'Retour à l’idée':'Revenir aux tickets')+'</a><small>Ticket #'+t.id+'</small><span>'+esc(workLabel(t))+'</span></div><h1>'+esc(t.subject)+'</h1><div class="case-apps">'+appLink(data[t.app])+'<span>'+esc(kinds[t.type])+'</span><span>'+esc([t.os,t.version].filter(Boolean).join(' · '))+'</span></div></header>';
+ const header='<header class="case-header ticket-heading"><div class="case-meta"><a href="'+esc(back)+'">‹ '+(back.startsWith('#contacts/')?'Retour au contact':back.startsWith('#incident/')?'Retour à l’incident':back.startsWith('#idee/')?'Retour à l’idée':'Revenir aux tickets')+'</a><small>Ticket #'+t.id+'</small>'+parcoursTicket(t.id)+'<span>'+esc(workLabel(t))+'</span></div><h1>'+esc(t.subject)+'</h1><div class="case-apps">'+appLink(data[t.app])+'<span>'+esc(kinds[t.type])+'</span><span>'+esc([t.os,t.version].filter(Boolean).join(' · '))+'</span></div></header>';
  const other=['closed','ignored'].includes(workStatus(t))?['restore']:['answerClose','close','ignore'];
- const controls='<div class="ticket-decisions"><button class="primary" data-work="reply">Répondre</button><details class="more-actions"><summary>Autres actions</summary><div class="action-menu">'+other.map(k=>'<button data-work="'+k+'">'+actions[k]+'</button>').join('')+'</div></details></div>';
+ const controls='<p class="mt-prevu">'+annonceEnvoi({total:1,sansSuivi:!mailPref(t)?.verified})+'</p><div class="ticket-decisions"><button class="primary" data-work="reply">Répondre</button><details class="more-actions"><summary>Autres actions</summary><div class="action-menu">'+other.map(k=>'<button data-work="'+k+'">'+actions[k]+'</button>').join('')+'</div></details></div>';
  const message=panel('<h2>Conversation</h2>'+ticketConversation(t)+controls);
- const classify=panel('<h2>Classement</h2><div class="ticket-class"><strong>Étiquettes</strong><div>'+(labels.length?tagChips(t.id):'')+btn(labels.length?'Modifier les étiquettes':'Ajouter une étiquette','tag-ticket')+'</div></div><div class="ticket-class"><strong>Rattachement</strong><div>'+(target?linkCell(t):'')+btn(target?'Modifier le rattachement':'Rattacher…','attach-ticket')+'</div></div>');
+ const classify=vueTickets.classement(t,labels,target);
  return '<div class="ticket-sheet">'+header+'<div class="case-grid"><div>'+message+'</div><div>'+ticketContact(t)+'</div><div>'+classify+'</div></div></div>'
 }
 
@@ -786,7 +792,7 @@ function dossierReturn(path){
 }
 
 let route='',key='',arg='',prior='';
-const sorts=new Map(), collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+const sorts=new Map([['tickets',{name:'Ticket',dir:-1}]]), collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
 let subjectQuery='';
 function sortValue(value){
  const v=value.replace(/^[◷◇✳▦✿◈◉❖]/,'').trim(), date=v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -842,7 +848,13 @@ function paint(){
 }
 let ticketReturn=null;
 function rememberTicketList(link){
- ticketReturn={route,y:window.scrollY,x:window.scrollX,tableX:document.querySelector('#view .scroll')?.scrollLeft||0,ids:[...selectedTickets],opened:link};
+ const origin={route,y:window.scrollY,x:window.scrollX,tableX:document.querySelector('#view .scroll')?.scrollLeft||0,
+  ids:[...selectedTickets],all:allSelected,excluded:[...excluded],opened:link,positions:new Map(),numbers:new Map(),total:listTotal};
+ const filter=filterParams();
+ origin.fetchBlock=offset=>readView('liste',{...filter,offset});
+ origin.anchor=anchor;
+ memoriserBloc(origin,Math.floor(page*state.ticketPageSize/200)*200,tickets);
+ ticketReturn=origin;
 }
 document.addEventListener('click',event=>{
  const link=event.target.closest('a[href^="#ticket/"]');
@@ -866,10 +878,10 @@ async function go(){
  lastImpactRemoval=null;prior=route;route=location.hash.slice(1)||'dashboard';[key,arg]=route.split('/');const opening=key==='ticket'&&prior.split('/')[0]==='tickets';
  if(key==='statistiques')statsPresentation.openLink(route);
  const returning=key==='tickets'&&prior.startsWith('ticket/')&&ticketReturn?.route===route;
- if(opening&&ticketReturn?.opened!=='#'+route){rememberTicketList('#'+route);ticketReturn.route=prior}
- if(returning){selectedTickets.clear();for(const id of ticketReturn.ids)selectedTickets.add(id)}
- else if(!opening){resetSelected();onlyUnlinked=false;ticketReturn=null}
- if(key==='tickets'&&!returning){listLots.clear();listSignature='';tagFilter='';subjectQuery='';ticketApp=arg&&/^\d+$/.test(arg)?arg:'';ticketActivity=ticketApp!==''?(data[+ticketApp]?.brand||''):'';page=0;ticketOS=ticketSeries=ticketVersion='';ticketKind='';scope=route.includes('/lies/')?route.split('/lies/')[1]:'';workFilter=scope?'':'todo';if(scope)period=2;if(route.endsWith('/tous')){period=2;workFilter=''}if(route.endsWith('/libres'))onlyUnlinked=true;if(route.includes('/periode/')||route.includes('/depuis/')){workFilter='';period=route.includes('/depuis/')?2:Number(route.split('/')[3])||0;const [,type]=route.split('/type/');if(type==='0'||type==='1')ticketKind=type}}if(key==='ticket')back=opening||prior.startsWith('contacts/')||prior.startsWith('incident/')||prior.startsWith('idee/')?'#'+prior:'#tickets';
+ const browsing=key==='ticket'&&prior.startsWith('ticket/')&&ticketReturn?.positions.has(Number(arg));
+ if(returning){anchor=ticketReturn.anchor;listLots.clear();resetSelected();allSelected=ticketReturn.all;excluded=new Set(ticketReturn.excluded);for(const id of ticketReturn.ids)selectedTickets.add(id)}
+ else if(!opening&&!browsing){resetSelected();onlyUnlinked=false;ticketReturn=null}
+ if(key==='tickets'&&!returning){listLots.clear();listSignature='';ticketSuivi='';tagFilter='';subjectQuery='';ticketApp=arg&&/^\d+$/.test(arg)?arg:'';ticketActivity=ticketApp!==''?(data[+ticketApp]?.brand||''):'';page=0;ticketOS=ticketSeries=ticketVersion='';ticketKind='';scope=route.includes('/lies/')?route.split('/lies/')[1]:'';workFilter=scope?'':'todo';if(scope)period=2;if(route.endsWith('/tous')){period=2;workFilter=''}if(route.endsWith('/libres'))onlyUnlinked=true;if(route.includes('/periode/')||route.includes('/depuis/')){workFilter='';period=route.includes('/depuis/')?2:Number(route.split('/')[3])||0;const [,type]=route.split('/type/');if(type==='0'||type==='1')ticketKind=type}}if(key==='ticket')back=browsing?'#'+ticketReturn.route:opening||prior.startsWith('contacts/')||prior.startsWith('incident/')||prior.startsWith('idee/')?'#'+prior:'#tickets';
  if(activityTrip&&route!==activityTrip.origin&&route!==activityTrip.destination&&!(activityTrip.destination.startsWith('tickets/')&&key==='ticket'))activityTrip=null;
  const trip=history.state?.activityTrip||activityTrip;
  const resume=trip&&route===trip.origin;
@@ -896,25 +908,28 @@ async function go(){
 window.onhashchange=async()=>{await pendingSave;await go()};
 window.addEventListener('focus',()=>{if(!saving&&!document.querySelector('dialog[open],#flow-editor,#page-editor,details[open] #article-editor'))refreshView()});
 document.oninput=e=>{if(e.target.id==='contactQuery'||e.target.id==='incidentQuery'||e.target.id==='subjectQuery'){const inputId=e.target.id;if(inputId==='contactQuery')contactQuery=e.target.value;else if(inputId==='incidentQuery')incidentQuery=e.target.value;else subjectQuery=e.target.value;const cursor=e.target.selectionStart;page=0;render();$(inputId).focus();$(inputId).setSelectionRange(cursor,cursor)}else if(e.target.id==='query'){const {value,selectionStart,selectionEnd,selectionDirection}=e.target;query=value;sessionStorage.setItem('mt-parc-recherche',value);render();const field=$('query');field.focus({preventScroll:true});field.setSelectionRange(selectionStart,selectionEnd,selectionDirection)}};
-document.onchange=async e=>{let t=e.target;if(t.id==='contactActivity'){contactActivity=t.value;contactApp='';render();return}if(t.id==='contactApp'){contactApp=t.value;render();return}if(t.dataset.ideaView){ideaView[t.dataset.ideaView]=t.value;if(t.dataset.ideaView==='activity')ideaView.app='';render();return}if(t.id==='incidentActivity'){incidentActivity=t.value;incidentApp='';render();return}if(t.id==='incidentApp'){incidentApp=t.value;render();return}if(t.hasAttribute('data-page-check')||t.hasAttribute('data-ticket-select')){const ids=t.hasAttribute('data-page-check')?visibleTicketIds:[+t.dataset.ticketSelect];for(const id of ids){if(allSelected){if(t.checked)excluded.delete(id);else excluded.add(id)}else if(t.checked)selectedTickets.add(id);else selectedTickets.delete(id)}render();return}if(t.hasAttribute('data-page-size')){const size=Number(t.value);if(ticketSizes.includes(size)){state.ticketPageSize=size;sessionStorage.setItem('mt-ticket-size',String(size))}}else if(t.id==='work-filter')workFilter=t.value;else if(t.id==='tag-filter')tagFilter=t.value;else if(t.id==='only-unlinked')onlyUnlinked=t.checked;else if(t.id==='activity'){activity=t.value;sessionStorage.setItem('mt-parc-activite-nom',activity)}else if(t.id==='period'){period=+t.value;if(key==='tickets'&&route.endsWith('/tous')){location.hash='tickets/'+arg+'/periode/'+period;return}}else if(t.id==='ticketActivity'){ticketActivity=t.value;ticketApp=ticketOS=ticketSeries=ticketVersion=''}else if(t.id==='ticketApp'){ticketApp=t.value;ticketOS=ticketSeries=ticketVersion=''}else if(t.id==='ticketOS'){ticketOS=t.value;ticketSeries=ticketVersion=''}else if(t.id==='ticketSeries'){ticketSeries=t.value;ticketVersion=''}else if(t.id==='ticketVersion')ticketVersion=t.value;else if(t.id==='ticketKind')ticketKind=t.value;else if(t.hasAttribute('data-move')){const kind=key==='idees'?'idee':'incident',id=+t.dataset.move;if(!await writeView('fiche',{op:'lane',kind,id,revision:collections[kind][id].revision,lane:+t.value}))return}else return;page=0;render()};
+document.onchange=async e=>{let t=e.target;if(t.id==='contactActivity'){contactActivity=t.value;contactApp='';render();return}if(t.id==='contactApp'){contactApp=t.value;render();return}if(t.dataset.ideaView){ideaView[t.dataset.ideaView]=t.value;if(t.dataset.ideaView==='activity')ideaView.app='';render();return}if(t.id==='incidentActivity'){incidentActivity=t.value;incidentApp='';render();return}if(t.id==='incidentApp'){incidentApp=t.value;render();return}if(t.hasAttribute('data-page-check')||t.hasAttribute('data-ticket-select')){const ids=t.hasAttribute('data-page-check')?visibleTicketIds:[+t.dataset.ticketSelect];for(const id of ids){if(allSelected){if(t.checked)excluded.delete(id);else excluded.add(id)}else if(t.checked)selectedTickets.add(id);else selectedTickets.delete(id)}render();return}if(t.hasAttribute('data-page-size')){const size=Number(t.value);if(ticketSizes.includes(size)){state.ticketPageSize=size;sessionStorage.setItem('mt-ticket-size',String(size))}}else if(t.id==='ticketSuivi')ticketSuivi=t.value;else if(t.id==='work-filter')workFilter=t.value;else if(t.id==='tag-filter')tagFilter=t.value;else if(t.id==='only-unlinked')onlyUnlinked=t.checked;else if(t.id==='activity'){activity=t.value;sessionStorage.setItem('mt-parc-activite-nom',activity)}else if(t.id==='period'){period=+t.value;if(key==='tickets'&&route.endsWith('/tous')){location.hash='tickets/'+arg+'/periode/'+period;return}}else if(t.id==='ticketActivity'){ticketActivity=t.value;ticketApp=ticketOS=ticketSeries=ticketVersion=''}else if(t.id==='ticketApp'){ticketApp=t.value;ticketOS=ticketSeries=ticketVersion=''}else if(t.id==='ticketOS'){ticketOS=t.value;ticketSeries=ticketVersion=''}else if(t.id==='ticketSeries'){ticketSeries=t.value;ticketVersion=''}else if(t.id==='ticketVersion')ticketVersion=t.value;else if(t.id==='ticketKind')ticketKind=t.value;else if(t.hasAttribute('data-move')){const kind=key==='idees'?'idee':'incident',id=+t.dataset.move;if(!await writeView('fiche',{op:'lane',kind,id,revision:collections[kind][id].revision,lane:+t.value}))return}else return;page=0;render()};
 function field(n,input){return '<label>'+n+input+'</label>'}
 document.onclick=async e=>{if(e.target.dataset.removeFilter){const field=$(e.target.dataset.removeFilter);if(field.type==='checkbox')field.checked=false;else field.value='';field.dispatchEvent(new Event('change',{bubbles:true}));return}if(e.target.dataset.action==='toggle-ticket-filters'){ticketFiltersOpen=!ticketFiltersOpen;render();return}if(e.target.dataset.work){handleWork(e.target.dataset.work,key==='ticket'?[+arg]:[...selectedTickets]);return}const control=e.target.closest('[data-action]');let action=control?.dataset.action;if(!action)return;if(action==='peek-ticket'){quickRead([Number(control.dataset.id)]);return}if(action==='compare-tickets'){quickRead([...selectedTickets]);return}if(action==='idea-release'){ideaReleaseEditor(+arg);return}if(action==='announce-idea'){announceIdea(+arg,+e.target.dataset.row);return}if(action==='notify-incident'||action==='notify-new'){notifyIncident(+arg,action==='notify-new');return}if(action==='remove-impact'){const pos=Number(e.target.dataset.row);const [record]=state.incidentVersions[+arg].splice(pos,1);lastImpactRemoval={index:+arg,pos,record};if(await saveVersions('incident',+arg))render();return}if(action==='undo-impact'&&lastImpactRemoval?.index===+arg){const {record,pos}=lastImpactRemoval,rows=state.incidentVersions[+arg];if(!rows.some(r=>r.app===record.app&&r.os===record.os&&r.affected===record.affected))rows.splice(pos,0,record);lastImpactRemoval=null;if(await saveVersions('incident',+arg))render();return}if(action==='incident-version'){impactEditor(+arg,Number(e.target.dataset.row));return}if(['new-incident','edit-incident','new-idea','edit-idea'].includes(action)){itemEditor(action.startsWith('edit')?Number(arg):undefined,action.endsWith('idea'));return}if(action==='select-results'||action==='clear-results'){resetSelected();allSelected=action==='select-results';render();return}if(action==='tag-selection'||action==='tag-ticket'){editTags(action==='tag-ticket'?[+arg]:[...selectedTickets]);return}if(action==='attach-ticket'||action==='attach-selection'){openAttachment(action==='attach-ticket'?[+arg]:[...selectedTickets]);return}if(action==='prev'||action==='next'){page+=action==='prev'?-1:1;render();return}if(action==='linked'){location.hash='tickets/lies/'+key+'/'+arg;return}if(action==='unScope'){scope='';location.hash='tickets';render();return}if(action==='lane'){$('dt').textContent=key==='idees'?'Nouvelle liste':'Nouvel état';$('fields').innerHTML=field('Nom','<input required name="name">');$('error').textContent='';openPopup($('dialog'))}};
 $('cancel').onclick=()=>$('dialog').close();
 $('form').onsubmit=async e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));if(key==='dashboard'){const brands=Object.fromEntries(Object.keys(groups).map(b=>[b,Number(f['brand-'+b])]));state.priorityRules={brands,threshold:+f.threshold,reach:+f.reach,sav:+f.sav,watch:+f.watch}}else{let lanes=key==='idees'?state.lists:state.states;let n=f.name.trim();if(!n||lanes.includes(n)){$('error').textContent='Choisis un nom distinct.';return}lanes.push(n)}const name=key==='dashboard'?'priorityRules':key==='idees'?'lists':'states';if(!await writeView('regle',{name,value:state[name]}))return;if(key==='dashboard')hydrateCatalog(await readView('catalogue'));$('dialog').close();render()};
 anchor=new Date().toISOString().slice(0,23).replace('T',' ');hydrateCatalog(window.atelierInitial);delete window.atelierInitial;go();
 
+function urlFil(secret){
+ if(!/^[a-f0-9]{64}$/.test(secret))throw Error('Lien indisponible.');
+ const url=new URL(mtWeb.support.href);
+ url.hash='suivi/'+secret;
+ return url.href;
+}
+async function lireLienClient(id){
+ const result=await readView('lien',{id});
+ return urlFil(result.secret);
+}
 document.addEventListener('click',async e=>{
  if(!e.target.closest('[data-action=rotation-privee]')||key!=='ticket')return;
- if(!confirm('As-tu vérifié la demande indépendamment de ce lien ? Le lien actuel sera révoqué.'))return;
- const host=e.target.closest('section');
- try{
-  const result=await postView('rotation',{id:Number(arg),verification:true});
-  if(!host.isConnected)return;
-  const link=document.createElement('a');
-  link.href=mtWeb.support.href+'#suivi/'+result.nouveau;
-  link.textContent='Nouveau lien privé (affiché une seule fois)';
-   const copy=document.createElement('button');copy.textContent='Copier le lien';
-   copy.onclick=async()=>{try{await navigator.clipboard.writeText(link.href);copy.textContent='Lien copié'}catch{link.textContent=link.href}};
-  host.replaceChildren(link,copy);
- }catch(error){host.textContent=error.message}
+ const id=Number(arg);
+ remplacerLien(id,async()=>{
+  const result=await postView('rotation',{id,verification:true});
+  return urlFil(result.nouveau);
+ });
 });

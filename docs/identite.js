@@ -101,7 +101,7 @@ function supportEditor(form,profile,applications,enabled,editeur){
         const tokens={activite:html(name),titre:html(app)+' · Ticket nº 57',objet:html(subject),
             nouvelle:'L’équipe '+html(app)+' a répondu à ton ticket. Tu peux lire la réponse et ajouter une précision dans le fil.',
             action:'Lire la réponse',destination:'#',precision:'Tu reçois cet e-mail parce que tu as activé le suivi de ce ticket. Garde le lien du fil pour toi.',
-            secondaires:['Arrêter les e-mails de ce ticket','Faire oublier mon adresse'].map(label=>'<a style="display:inline-block;margin:4px 16px 4px 0;color:#593965;font-size:14px" href="#">'+label+'</a>').join(''),
+            secondaires:['Arrêter les e-mails de ce ticket'].map(label=>'<a style="display:inline-block;margin:4px 16px 4px 0;color:#593965;font-size:14px" href="#">'+label+'</a>').join(''),
             signature:html(signature).replaceAll('\n','<br>'),editeur:html(editeur||'Éditeur à renseigner'),contact:html(p.contact)};
         for(const [key] of fields.slice(3))tokens[key]=html(secure(p[key])?.href||'#');
         frame.srcdoc=template.replace(/\{\{(\w+)\}\}/g,(_,key)=>tokens[key]||'');

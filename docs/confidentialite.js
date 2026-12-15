@@ -10,14 +10,22 @@ function montrerEtat(node){
     node.focus({preventScroll:true});
     node.scrollIntoView({block:'nearest'});
 }
+function delaiCourrier(n){
+    return n>=60?Math.floor(n/60)+' min '+n%60+' s':n+' s';
+}
 function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
     const {status,demandes={}}=state;
     const active=status==='active',pending=status==='pending';
     const title=active?'Notifications par e-mail activées':pending?'Confirmer mon adresse':'Me prévenir par e-mail pour ce ticket';
     box.innerHTML='<details><summary></summary><div class="mail-controls"></div></details>';
     const details=box.querySelector('details'),body=box.querySelector('.mail-controls');
-    details.open=!!focus;
-    box.querySelector('summary').textContent=title;
+    const fil=!!box.closest('.mt-fil');
+    details.open=fil||!!focus;
+    if(fil){
+        details.id='settings';
+        const badge=active?'E-mails activés':pending?'Confirmation en attente':'E-mails désactivés';
+        box.querySelector('summary').innerHTML=iconeFil('lock')+' Suivi et confidentialité <span id="state" class="'+(active?'':pending?'pending':'off')+'">'+badge+'</span>'+iconeFil('down');
+    }else box.querySelector('summary').textContent=title;
     const brand=profile.activite;
     const labels={
         request:['Demande de suivi enregistrée','Ouvre le courriel pour activer le suivi de ce ticket. Le lien est valable 24 h. Sans confirmation, ta demande sera supprimée sous 48 h.'],
@@ -28,18 +36,27 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
     function button(container,op,text,css){
         const b=elementSuivi('button',text,css);b.type='button';b.dataset.mail=op;container.append(b);return b;
     }
-    function timer(button,seconds,label){
+    function timer(button,seconds,label,done){
+        // Une seule échéance fondée sur le délai serveur, même si les timers ont été suspendus.
         const until=Date.now()+seconds*1000;
+        const lifecycle=new AbortController();
+        const options={signal:lifecycle.signal};
+        let wake;
         function tick(){
-            if(!button.isConnected)return;
+            clearTimeout(wake);
+            if(!button.isConnected){lifecycle.abort();return}
             const n=Math.max(0,Math.ceil((until-Date.now())/1000));
             button.disabled=n>0;
-            button.textContent=n?label+' dans '+n+' seconde'+(n>1?'s':''):label;
-            if(n)setTimeout(tick,1000);
+            button.textContent=n?label+' dans '+delaiCourrier(n):label;
+            if(n)wake=setTimeout(tick,1000);
+            else{lifecycle.abort();done?.()}
         }
+        document.addEventListener('visibilitychange',tick,options);
+        window.addEventListener('pageshow',tick,options);
+        window.addEventListener('focus',tick,options);
         tick();
     }
-    function notice(op,caption){
+    function notice(op,caption,slot=body){
         const current=demandes[op];
         if(!current){button(body,op,caption,op==='request'?'primary':'');return}
         const card=elementSuivi('section','','mail-result');
@@ -47,14 +64,14 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
         const heading=elementSuivi('h3',labels[op][0]);
         text.append(heading,elementSuivi('p',labels[op][1]));
         if(current.attente)text.append(elementSuivi('p','Courriel en attente d’envoi. La demande est conservée.','mail-delay'));
-        card.append(text);body.append(card);
+        card.append(text);slot.append(card);
         const b=button(card,op,'Renvoyer le courriel','mail-retry');
         b.dataset.resend='1';b.setAttribute('aria-live','off');
         timer(b,current.reste,'Renvoyer le courriel');
-        if(simulation)button(card,'preuve-'+op,'Simuler l’ouverture du courriel','primary');
+        if(simulation)button(card,'preuve-'+op,fil?'Ouvrir le courriel':'Simuler l’ouverture du courriel','primary');
         if(focus===op){text.setAttribute('role','status');montrerEtat(text);card.scrollIntoView({block:'nearest'})}
     }
-    if(!pending){
+    if(!pending&&(!fil||!active)){
         const info=line(active?'Chaque ticket a son propre suivi. Arrêter les e-mails conserve le lien privé.':
             'En confirmant, tu acceptes les notifications de ce seul ticket. Retrait à tout moment. La confirmation est valable 24 h. Sans confirmation, ta demande est supprimée sous 48 h.');
         info.className='mt-notice';
@@ -64,40 +81,53 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
         info.append(' ',help);
     }
     if(active){
-        button(body,'stop','Désactiver pour ce ticket');
-        button(body,'oubli','Oublier mon adresse sur ce ticket');
-        notice('effacement','Oublier mon adresse chez '+brand);
-        notice('rotation','Remplacer le lien privé');
+        const grid=elementSuivi('div','','grid');
+        const stop=elementSuivi('div'),rotate=elementSuivi('div');
+        grid.append(stop,rotate);body.append(grid);
+        button(stop,'stop','','mail').innerHTML=iconeFil('mail')+' Arrêter les e-mails';
+        stop.append(elementSuivi('p','Ton adresse sera retirée de ce ticket. Ton lien privé restera valable.'));
+        if(demandes.rotation)notice('rotation','',rotate);
+        else{
+            button(rotate,'rotation','').innerHTML=iconeFil('chain')+' Remplacer le lien privé';
+            rotate.append(elementSuivi('p','Tu recevras un e-mail pour confirmer le changement de lien.'));
+        }
+        if(demandes.effacement)notice('effacement','');
+        else button(body,'effacement','','wide').innerHTML=iconeFil('trash')+'<span>Oublier mon adresse chez '+esc(brand)+'<small>Cela concerne tous tes tickets '+esc(brand)+'. Tu gardes tes conversations.</small></span>'+iconeFil('next');
     }else if(pending){
         notice('request','Demander la confirmation');
         button(body,'annulation','Annuler la demande');
         button(body,'corriger','Corriger l’adresse saisie');
+        if(fil)line('Pour remplacer un lien sans adresse confirmée, contacte le support.');
     }else{
         if(status==='expired')line('La confirmation a expiré. Tu peux renouveler ta demande.');
         body.insertAdjacentHTML('beforeend','<label>Adresse e-mail <input type="text" inputmode="email" autocomplete="email" required maxlength="254"></label>');
-        notice('request','Demander la confirmation');
+        notice('request',fil?'Activer les e-mails':'Demander la confirmation');
         line('Pour remplacer un lien sans adresse confirmée, contacte le support. Une vérification indépendante sera nécessaire.');
     }
-    if(simulation&&(active||pending)){
+    if(simulation&&!fil&&(active||pending)){
         const links=elementSuivi('details');
         links.append(elementSuivi('summary',active?'Simuler les liens d’une notification':'Simuler le lien d’annulation du courriel'));
         if(active){
             button(links,'preuve-arret','Arrêter les e-mails');
-            button(links,'preuve-oubli','Oublier sur ce ticket');
+
         }else button(links,'preuve-annulation','Ouvrir le lien d’annulation');
         body.append(links);
     }
-    line('Pour effacer le dossier, exercer un droit plus large ou signaler une perte d’accès, contacte le responsable via « Exercer mes droits ».');
+    if(fil){
+        const rights=profile.droits||'confidentialite.html#droits';
+        body.insertAdjacentHTML('beforeend','<p class="help">Lien perdu ou autre demande ? '+lienFil(rights,'Exercer mes droits')+'</p>');
+    }else line('Pour effacer le dossier, exercer un droit plus large ou signaler une perte d’accès, contacte le responsable via « Exercer mes droits ».');
     const input=body.querySelector('input');
     if(input)input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();body.querySelector('[data-mail=request]').click()}};
     if(focus==='corriger')input.focus();
     if(['stop','oubli','annulation'].includes(focus)){
-        const result=line(focus==='annulation'?'Demande annulée.':'Suivi arrêté. Un message déjà remis ne peut être rappelé.');
+        const result=line(focus==='annulation'?'Demande annulée.':'Suivi arrêté. Ton adresse a été retirée de ce ticket. Ton lien privé reste valable.');
         result.setAttribute('role','status');montrerEtat(result);
     }
+    let busy=false;
     box.onclick=async e=>{
         const trigger=e.target.closest('button[data-mail]');
-        if(!trigger||trigger.disabled||!body.isConnected)return;
+        if(!trigger||trigger.disabled||busy||e.detail>1||!body.isConnected)return;
         const op=trigger.dataset.mail,resend=trigger.dataset.resend==='1';
         if(op==='corriger'){gestionSuivi(box,profile,{status:'off'},send,simulation,op);return}
         if(op==='request'&&!resend){
@@ -105,7 +135,13 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
             input.setCustomValidity(/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)?'':'Vérifie ton adresse e-mail.');
             if(!input.reportValidity())return;
         }
-        if(op==='oubli'&&!confirm('Retirer ton adresse et arrêter les envois pour ce ticket ? Le dialogue et son lien sont conservés.'))return;
+        if(['stop','rotation','effacement'].includes(op)&&!resend){
+            busy=true;
+            const proceed=await confirmerSuivi(box,op,brand);
+            busy=false;
+            if(!proceed||!body.isConnected)return;
+        }
+        busy=true;
         if(op!=='etat')body.querySelectorAll('.mail-issue').forEach(node=>node.remove());
         const caption=trigger.textContent;
         trigger.disabled=true;
@@ -126,8 +162,11 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
             if(!body.isConnected)return;
             progress.classList.add('mail-issue');
             if(error.status===429){
-                progress.textContent='Limite temporaire atteinte. Aucune nouvelle demande enregistrée.';
-                trigger.hidden=false;timer(trigger,error.reste||60,resend?'Renvoyer le courriel':'Réessayer');
+                progress.textContent=op==='request'?'Ton ticket est bien enregistré. Tu pourras redemander le suivi par e-mail à la fin du délai.':
+                    'Aucune nouvelle demande enregistrée. Tu pourras réessayer à la fin du délai.';
+                trigger.hidden=false;timer(trigger,error.reste||0,resend?'Renvoyer le courriel':caption,()=>{
+                    if(error.reste>0)progress.textContent='Tu peux maintenant refaire ta demande. Aucun renvoi automatique.';
+                });
             }else if(!error.status||error.status<400||error.status>=500){
                 progress.textContent='Connexion interrompue. Le résultat est incertain. Vérifie l’état avant toute nouvelle demande.';
                 button(progress,'etat','Vérifier l’état');
@@ -137,7 +176,7 @@ function gestionSuivi(box,profile,state,send,simulation=false,focus=''){
                 if(error.status===409)button(progress,'etat','Vérifier l’état');
             }
             montrerEtat(progress);
-        }
+        }finally{busy=false}
     };
 }
 
@@ -155,7 +194,7 @@ function carteGestion(root,{profile,usage,mode='ready',logo,validate,reload,link
     const actions={
         confirmation:['Confirmer mon adresse','Je souhaite recevoir par e-mail les réponses à ce ticket. Je peux arrêter les notifications depuis mon fil privé.','Activer le suivi de ce ticket','Suivi activé','Tu recevras les nouvelles de ce ticket. Garde ton lien privé d’origine pour relire les échanges.'],
         annulation:['Annuler la demande','La demande de suivi en attente sera retirée.','Annuler la demande','Demande annulée','Ton ticket reste accessible avec ton lien privé.'],
-        arret:['Arrêter les e-mails','Tu garderas ton lien de lecture. Un message déjà remis ne peut être rappelé.','Désactiver pour ce ticket','Suivi arrêté','Le lien privé reste utilisable.'],
+        arret:['Arrêter les e-mails','Ton adresse sera retirée de ce ticket. Tu garderas ton lien de lecture. Un message déjà remis ne peut être rappelé.','Arrêter les e-mails de ce ticket','Suivi arrêté','Le lien privé reste utilisable.'],
         oubli:['Oublier mon adresse','Le suivi sera retiré de ce ticket. Le fil reste accessible par ton lien privé.','Oublier mon adresse sur ce ticket','Adresse retirée','Le contenu de ton ticket et son lien privé restent disponibles.'],
         effacement:['Oublier mon adresse chez '+brand,'Cette action retire ton adresse de tous les suivis de '+brand+'. Tes conversations restent disponibles. Pour supprimer aussi leur contenu, contacte le responsable.','Confirmer le retrait chez '+brand,brand?'Adresse retirée chez '+brand:'Effacement confirmé','Les notifications de ces suivis sont arrêtées. Tes conversations restent disponibles.'],
         rotation:['Remplacer le lien privé','Ton ancien lien cessera de fonctionner à la confirmation. Garde ton nouveau lien pour toi.','Remplacer le lien privé','Lien privé remplacé','L’ancien lien est révoqué. Conserve le nouveau avant de quitter cette page. Il ne sera affiché qu’une seule fois.']

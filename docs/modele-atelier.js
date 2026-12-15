@@ -34,18 +34,18 @@ function setCards(cards,kind){
  for(const r of cards){collections[kind][r.id]=r;(kind==='incident'?state.inc:state.ideas)[r.id]=r.lane;}
 }
 function decorate(t){
- return {...t,author:'Demandeur anonyme',receivedAt:Date.parse(utcDate(t.depose_le)),entries:[],responses:[],tags:t.tags?JSON.parse(t.tags):[]};
+ return {...t,author:t.author||'Demandeur anonyme',receivedAt:Date.parse(utcDate(t.depose_le)),entries:[],responses:[],tags:t.tags?JSON.parse(t.tags):[]};
 }
 function installThreads(v){
  const details=new Map(v.details.map(r=>[r.id,r]));
  const out=v.tickets.map(raw=>{
   const t=decorate(raw),d=details.get(t.id);workLog.delete(t.id);
   t.rang=d.rang;t.responses=d.choix?JSON.parse(d.choix):[];
-  if(d.actif!==null)t.pref={ref:d.ref,verified:!!d.actif,status:d.actif?'active':'pending'};
+  if(t.suivi!=='off')t.pref={ref:d.ref,email:d.email,verified:t.suivi==='active',status:t.suivi};
   for(const m of v.events.filter(m=>m.ticket_id===t.id)){
    const at=utcDate(m.enregistre_le);
    if(m.numero===1)t.body=m.texte;
-   else if(actionCode[m.geste])indexWork({ids:[t.id],at,text:m.texte,action:actionCode[m.geste]});
+   else if(actionCode[m.geste])indexWork({ids:[t.id],at,text:m.texte,notification:m.notification,action:actionCode[m.geste]});
    else t.entries.push({at,text:m.texte||'',change:returnCode[m.geste]});
   }
   return t;
@@ -53,7 +53,7 @@ function installThreads(v){
 }
 function filterParams(){
  const order=sorts.get('tickets');
- return {app:ticketApp,activity:ticketActivity,kind:ticketKind,os:ticketOS,series:ticketSeries,version:ticketVersion,query:subjectQuery,work:workFilter,tag:tagFilter,
+ return {app:ticketApp,activity:ticketActivity,suivi:ticketSuivi,kind:ticketKind,os:ticketOS,series:ticketSeries,version:ticketVersion,query:subjectQuery,work:workFilter,tag:tagFilter,
   loose:onlyUnlinked?1:0,scope,period:route.endsWith('/tous')||route.startsWith('tickets/lies/')||route.includes('/depuis/')?'':period,anchor,
   includeMoved:route.includes('/periode/')?0:1,since:route.includes('/depuis/')?Number(route.split('/')[3]):0,sort:order?.name||'Âge',dir:order?.dir||1};
 }
@@ -67,7 +67,7 @@ function setRecord(v){
  recordView=v;const r=v.card,k=r.nature,id=r.id;collections[k][id]=r;(k==='idee'?state.ideas:state.inc)[id]=r.lane;
  (k==='idee'?state.ideaReleases:state.incidentVersions)[id]=v.versions;state.helpArticles[id]=v.article;
  for(const f of v.flows)state.flows[f.app]=JSON.parse(f.contenu);
- const rows=v.linked.map(t=>({...t,nature:k,fiche:id,author:'Demandeur anonyme',pref:t.ref?{ref:t.ref,verified:true}:null,entries:[{change:returnCode[t.retour],text:t.note||''}]}));
+ const rows=v.linked.map(t=>({...t,nature:k,fiche:id,author:t.author||'Demandeur anonyme',pref:t.ref?{ref:t.ref,verified:true}:null,entries:[{change:returnCode[t.retour],text:t.note||''}]}));
  tickets.splice(0,tickets.length,...rows);workLog.clear();
  const byId=new Map();
  for(const n of v.notices){
@@ -91,10 +91,10 @@ function viewRequest(){
   const f=filterParams(),size=state.ticketPageSize;
   return ['liste',{...f,offset:Math.floor(page*size/200)*200,end:Math.floor(((page+1)*size-1)/200)*200}];
  }
- if(key==='ticket')return ['fils',{ids:id}];
+ if(key==='ticket')return ['fils',{ids:id,contact:1}];
  if(key==='incidents'||key==='idees')return ['tableau',{kind:key==='incidents'?'incident':'idee'}];
  if(key==='incident'||key==='idee')return ['fiche',{id,kind:key}];
- if(key==='contacts')return ['contacts',{ref:arg||'',q:arg?'':contactQuery,app:contactApp,activity:contactActivity}];
+ if(key==='contacts')return ['contacts',{ref:arg||'',q:arg?'':contactQuery,app:arg?'':contactApp,activity:arg?'':contactActivity}];
  if(key==='statistiques'){const f=scopeStats();if(f.start&&f.end&&f.start<=f.end)return ['statistiques',f];}
  if(key==='archives')return ['publications',{}];
  return ['',{}];
@@ -103,7 +103,11 @@ async function loadView(name,f,stamp){
  let v;
  if(name==='liste'){
   const {offset,end,...filter}=f,signature=JSON.stringify({...filter,anchor:''});
-  if(signature!==listSignature){resetSelected();listLots.clear();listSignature=signature;}
+  if(signature!==listSignature){
+   const sameScope=listSignature&&JSON.stringify({...JSON.parse(listSignature),sort:filter.sort,dir:filter.dir})===signature;
+   if(!sameScope)resetSelected();
+   listLots.clear();listSignature=signature;
+  }
   const parts=[];
   for(let n=offset;n<=end;n+=200){
    const part=listLots.get(n)||await readView(name,{...filter,offset:n});if(stamp!==generation)return;
@@ -121,7 +125,7 @@ async function loadView(name,f,stamp){
  if(name==='compteurs'){
   metrics=v;data.forEach(a=>{a.counts[period]=0;a.types=[0,0]});
   for(const c of v.counts){const a=data[c.app];a.counts[period]+=c.n;a.types[c.type]+=c.n;}
- }else if(name==='fils'){tickets.splice(0,tickets.length,...installThreads(v));}
+ }else if(name==='fils'){contactsView={};tickets.splice(0,tickets.length,...installThreads(v));}
  else if(name==='tableau')setCards(v.cards,f.kind);
  else if(name==='fiche'){if(v.canonical){location.replace('#'+f.kind+'/'+v.canonical);return;}setRecord(v);const pubs=await readView('publications',{apps:v.card.apps.join(',')});if(stamp===generation)setPubs(pubs.pubs,v.card.apps);}
  else if(name==='contacts')contactsView=v;

@@ -18,7 +18,10 @@ const mtWeb=(()=>{
         const manager=!path.startsWith('/api/public/')&&path!=='/api/session';
         if(manager&&stored)headers.set('Authorization','Bearer '+stored);
         const response=await fetch(endpoint()+path,{...options,headers,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
-        if(manager&&stored&&response.status===401){sessionStorage.removeItem(key);location.reload();}
+        if(manager&&stored&&response.status===401){
+            sessionStorage.removeItem(key);
+            sessionStorage.setItem('mt-session-expiree','1');location.reload();
+        }
         return response;
     }
     async function session(){
@@ -29,6 +32,10 @@ const mtWeb=(()=>{
         const view=document.getElementById('view');
         view.innerHTML='<article class="client-card"><header><h1>Mon atelier</h1></header><form class="client-fields"><h2>Connexion</h2><label>Identifiant<input name="login" autocomplete="username" required></label><label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><button class="primary">Se connecter</button></form></article>';
         const form=view.querySelector('form'),status=form.querySelector('[role=status]');
+        if(sessionStorage.getItem('mt-session-expiree')){
+            sessionStorage.removeItem('mt-session-expiree');
+            status.textContent='Session expirée. Reconnecte-toi à l’Atelier.';
+        }
         if(!MT_API){status.textContent='L’atelier attend le raccordement de l’API OVH.';form.querySelector('button').disabled=true;}
         await new Promise(resolve=>{form.onsubmit=async e=>{
             e.preventDefault();form.inert=true;

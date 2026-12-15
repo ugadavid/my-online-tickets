@@ -1,0 +1,139 @@
+/* MT-021B · Les dialogues de classement gardent leur feuille d’origine. */
+.tablebox :is(th,td){white-space:nowrap}
+.tablebox td{font-size:15px}
+.tablebox th button.sorthead:hover{color:#53255e}
+
+tbody tr[data-go]{cursor:pointer}
+tbody tr[data-go]:hover{background:#f9f5fc}
+
+.ticket-pager{margin:1.55rem 0 1.15rem}
+.ticket-pager:last-child{margin:1rem 0 .45rem}
+
+#subjectQuery{padding-inline:.8em}
+.toolsel{min-width:11rem}
+.toolsel.apps{min-width:12rem}
+
+.browse{margin-left:auto;display:inline-flex;align-items:center;gap:12px}
+
+.case-meta .browse+span{margin-left:10px}
+
+.browse button{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff69;color:white;background:#ffffff10;font-size:14px;padding:8px 11px;border-radius:9px}
+
+.browse button:enabled:hover{background:#ffffff30}
+.browse button:disabled{opacity:.5;cursor:default}
+
+.browse output{font-size:14px;font-variant-numeric:tabular-nums}
+
+svg.ui{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.pair{display:flex;gap:8px;flex-wrap:wrap}
+
+.pair button,.inlineAct{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:500;line-height:1.35}
+
+.pair button{padding:10px 8px;white-space:nowrap;flex:1 1 auto;font-size:14px;color:#553b61;border-color:#dacfe2}
+
+.pair button:hover,.inlineAct:hover{background:#f6eff9;border-color:#bba2c7}
+
+.added:not(:empty){border-top:1px solid var(--line);padding-top:14px;margin-top:18px;display:flex;flex-wrap:wrap;gap:7px}
+
+.added button{font-size:13px;border-radius:20px;padding:4px 10px;background:#f4eef9;border:none;color:#593769}
+
+.added button.target{color:#21566e;background:#e8f4fc}
+
+.inlineAct{font-size:14px;padding:9px 10px}
+
+.private{border-top:1px solid var(--line);padding-top:16px;margin-top:15px;display:flex;gap:7px;flex-wrap:wrap}
+
+.private .open{flex:1;white-space:nowrap;color:#58355e;border-color:#e1d7ec;background:#f6f1fa}
+
+.private .replace{flex-basis:100%;text-align:left;border:none;background:none;padding:4px 0;color:#694572;font-size:14px}
+
+.private .replace:hover{text-decoration:underline}
+
+.private .spacer{flex-basis:100%;height:0}
+
+.ticket-sheet .case-grid h2{margin-bottom:15px}
+
+.contact-email{overflow-wrap:anywhere;display:flex;align-items:center;gap:5px;color:#684069}
+
+.contact-email a{text-decoration:underline;text-underline-offset:3px}
+
+.contact-email button{padding:6px;border:none;display:flex;color:#714d72}
+
+#mt-info-copie{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#34213e;color:white;max-width:90vw;width:max-content;padding:14px 22px;z-index:10;border-radius:10px;box-shadow:0 6px 24px #29182f22;font-size:15px}
+
+#mt-info-copie:empty{display:none}
+
+@container(max-width:76rem){.ticket-sheet .case-grid>div:last-child .panel{padding-inline:15px}
+.pair{gap:5px}
+.pair button{font-size:13px;padding:10px 5px}
+}
+
+@media(max-width:1020px){.case-meta .browse+span{margin-left:auto}
+.browse{order:4;flex-basis:100%;margin:7px 0 0;justify-content:space-between;border-top:1px solid #ffffff38;padding-top:13px}
+.browse button{padding-inline:7px}
+.ticket-tools select{min-width:0}
+}
+
+@media(max-width:720px){.ticket-heading .case-meta{gap:7px}
+.ticket-heading .case-meta :is(a,small,span){font-size:13px!important}
+.browse{gap:3px}
+.browse button{font-size:13px;gap:2px}
+.browse output{font-size:12px}
+.ticket-tools select{max-width:100%}
+.tablebox table{width:100%;display:block}
+.tablebox tbody{display:block}
+.tablebox th,.tablebox td{display:none}
+.tablebox thead,.tablebox tr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tablebox tr{border-bottom:1px solid var(--line);padding-block:8px}
+.tablebox th:nth-child(2),.tablebox th.suivi,.tablebox td:nth-child(2),.tablebox td.suivi,.tablebox td.auteur,.tablebox td.appli{border:none;display:block;padding:5px}
+.tablebox td:nth-child(2){order:-2;width:65%;white-space:normal}
+.tablebox td.suivi{order:-1}
+.tablebox td.appli,.tablebox td.auteur{width:50%;font-size:13px;color:var(--muted)}
+.tablebox td.auteur{text-align:right}
+.ticket-pager{font-size:13px}
+.ticket-pager label{flex:auto}
+.ticket-sheet .panel{padding:16px}
+.ticket-sheet .case-header{padding:16px}
+.ticket-heading .case-apps{font-size:13px}
+.case-meta .browse+span{padding-inline:7px}
+.ticket-tools select{flex:auto}
+.ticket-heading .case-apps{gap:.5rem}
+.hero h1{overflow-wrap:anywhere}
+}
+
+#ticketActivity{min-width:11rem}
+#ticketApp{min-width:12rem}
+.ticket-sheet .case-meta .browse+span{margin-left:10px}
+.ticket-sheet .pair button{min-width:0}
+.ticket-sheet .private button{min-width:0}
+.contact-email a{min-width:0}
+.contact-email button{flex:none}
+.ticket-sheet :is(.private,.contact-email,.pair,.browse) button:focus-visible,.tablebox :focus-visible{outline:2px solid #984bbe;outline-offset:3px}
+.ticket-sheet .browse button:focus-visible{outline-color:white}
+.tablebox td:nth-child(2) a{overflow-wrap:anywhere}
+.tablebox td:nth-child(2){min-width:0}
+@media(max-width:1020px){
+  #ticketActivity,#ticketApp{min-width:0}
+  .ticket-sheet .case-meta .browse+span{margin-left:auto}
+}
+@media(max-width:720px){
+  .tablebox .ticket-subject{width:100%}
+  .tablebox .ticket-subject a{overflow-wrap:anywhere}
+  .tablebox td.appli,.tablebox td.auteur{white-space:normal;overflow-wrap:anywhere}
+  .tablebox.selection :is(td,th):first-child{display:block;order:-3;border:0;padding:2px}
+  .tablebox.selection td:nth-child(2){width:calc(65% - 30px)}
+  .tablebox.selection thead{width:100%}
+  .tablebox tr.ticket-picked{background:#f5eef8}
+  .ticket-sheet .case-grid .panel{padding:16px}
+}
+@media(max-width:359px){
+  .browse button{padding-inline:6px}
+  .ticket-sheet .pair button{font-size:12px;padding-inline:3px;gap:2px}
+  .tablebox td:nth-child(2){width:61%}
+}
+
+@media(max-width:720px){
+ .ticket-tools #period,.ticket-tools #ticketActivity{width:calc(50% - 6px);flex:1 1 calc(50% - 6px);min-width:0}
+}
+.ticket-tools:empty{display:none}

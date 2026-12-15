@@ -61,7 +61,7 @@ function ticketChat(i,ticket=null){
  const app=data[i], f=ticket?$('note-form'):$('client-ticket'),widget=document.createElement('div');
  widget.className='ticket-chat';
  widget.innerHTML='<button class="chat-launch" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="Ouvrir l’aide à la rédaction"><span aria-hidden="true">🤖</span></button><section id="chat-panel" role="dialog" aria-label="Aide à la rédaction" hidden><div class="chat-head"><span aria-hidden="true">🤖</span><strong>Un coup de main ?<small>'+esc(app.name)+'</small></strong><button type="button" aria-label="Fermer le chat">×</button></div><div class="chat-scroll"><div class="chat-log" role="log" aria-live="polite"></div><div class="chat-help"></div><div class="chat-review" hidden></div></div><form class="chat-compose"><label>Ta réponse<textarea rows="2" required maxlength="3000"></textarea></label><div><button class="primary">Répondre</button> <button type="button" class="review-draft">Relire le brouillon</button></div></form></section>';
- (ticket?f.closest(".client-card"):f.parentNode).append(widget);
+ (ticket?f.closest(".mt-fil").parentNode:f.parentNode).append(widget);
  const panel=widget.querySelector('section'),launch=widget.querySelector('.chat-launch'),compose=widget.querySelector('form'),input=compose.querySelector('textarea'),review=widget.querySelector('.chat-review'),scroll=widget.querySelector('.chat-scroll'),log=widget.querySelector('.chat-log');
  let notes=[],snapshot='';
  function say(text,who='robot'){const p=document.createElement('p');p.className='bubble '+who;p.textContent=text;log.append(p);scroll.scrollTop=scroll.scrollHeight}

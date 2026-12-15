@@ -59,9 +59,9 @@ const ticketUI=(()=>{
             if(typeof mtWeb!=='undefined')await mtWeb.activityNotice(root,t);
             if(!root.isConnected)return;
             root.classList.remove('mt-ticket');
-            root.innerHTML=privateCard(t,draft,notice,date,labels);
-            if(typeof mtWeb!=='undefined')mtWeb.inform(root.querySelector('#note-form'),'note');
-            root.querySelector('.jump-exchange').onclick=()=>root.querySelector('.atelier-thread li:last-child').scrollIntoView();
+            root.innerHTML=privateCard(t,draft,notice,labels);
+            allerAuDernier();
+            for(const btn of root.querySelectorAll('[data-return]'))btn.onclick=()=>send(btn.dataset.return,false);
             bindPrivateMail(secret,t,t.suivi);
             ticketChat(t.application_id,{id:t.id,type:t.type_ticket==='nouveaute'?1:0});
         } else {
@@ -73,20 +73,20 @@ const ticketUI=(()=>{
                     return '<li class="mt-entry '+(m.auteur==='demandeur'?'':'atelier')+'"><strong>'+h(who)+'</strong> · <time>'+date(m.enregistre_le)+'</time><p>'+h(m.texte??labels[m.geste])+'</p></li>';
                 }).join('')+'</ol>')+box('<h2>Répondre</h2><form><label>Votre réponse<textarea required maxlength="6000"></textarea></label><div class="mt-actions"><button class="mt-primary" value="reponse">Répondre</button><button value="repondre_clore">Répondre et clore</button></div></form><div class="mt-actions mt-controls"></div><p role="alert">'+h(notice)+'</p>');
         }
-        const form=root.querySelector('form'),area=form.querySelector('textarea');area.value=draft;
+        const form=root.querySelector(priv?'#note-form':'form'),area=form.querySelector('textarea');area.value=draft;
         onReturn=()=>{
             if(!form.isConnected || root.inert || area.value)return;
-            thread(root,{secret,id,params},'','',fresh=>form.isConnected && !root.inert && !area.value && fresh.dernier_numero!==t.dernier_numero)
+            thread(root,{secret,id,params},'','',fresh=>form.isConnected && !root.inert && !area.value && !root.querySelector('dialog[open],.mail-progress') && (fresh.dernier_numero!==t.dernier_numero||fresh.suivi!==t.suivi))
                 .catch(()=>{}); // Le fil déjà affiché reste lisible hors connexion.
         };
-        const buttons=priv?(t.type_ticket!=='dysfonctionnement'?[]:t.dernier_retour==='retabli'?['revenu']:['retabli',...(t.dernier_retour==='revenu'?[]:['persistant'])]):[t.traitement==='clos'?'rouvrir':'clore'];
+        const buttons=priv?[]:[t.traitement==='clos'?'rouvrir':'clore'];
         for(const k of buttons){const btn=document.createElement('button');btn.textContent=labels[k];btn.disabled=k===t.dernier_retour;btn.onclick=()=>send(k,false);root.querySelector('.mt-controls').append(btn)}
         const refresh=(text,msg)=>thread(root,{secret,id,params},text,msg);
         async function send(geste,withText){
             if(root.inert)return;root.inert=true;
             try{
                 await request(path,{...auth,body:{rang:t.dernier_numero,geste,...(withText?{texte:area.value}:{})}});
-                await refresh(withText?'':area.value,'');
+                await refresh(withText?'':area.value,priv?(withText?'Précision ajoutée.':'Ton retour a été enregistré.'):'');
             }catch(err){
                 const msg=root.querySelector('[role=alert]');msg.textContent=err.message;
                 if(err.status===409){try{await refresh(area.value,err.message)}catch{msg.textContent='Relecture indisponible. Votre brouillon est conservé.'}}
